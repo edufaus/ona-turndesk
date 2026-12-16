@@ -1,55 +1,45 @@
 # Ona TurnDesk
 
-**Live site:** https://edufaus.github.io/ona-turndesk/
+**TO 301 Optional AI Project — Eduard Faus Gil (Section 001, Fall 2026)**
 
-TO 301 (Fall 2026) optional AI project. A web prototype that helps companies running AI phone agents decide **when the agent should start talking**, using the course's predict-then-decide framework:
+- **Live prototype:** https://edufaus.github.io/ona-turndesk/
+- **Replication package:** https://github.com/edufaus/ona-turndesk
 
-| Stage | What it does | Course link |
-|---|---|---|
-| Predict | Ona (my self-supervised turn-taking model) outputs P(the caller's turn is over) 25×/s. A seasonal multiple regression forecasts hourly call volume. | Modules 5–6 |
-| Decide | Payoff table under uncertainty (EMV, maximax, maximin, minimax regret) → response threshold τ. Expected-cost minimization over Ona's real benchmark trade-off curve → operating point. | Module 3 |
-| Optimize | Integer program assigning forecast peak call streams to model tiers to minimize cost under GPU, CPU and latency-SLA constraints. | Module 1 |
+## What it does
 
-## Run it locally
+Ona TurnDesk applies the TO 301 **predict -> decide -> optimize** framework to voice-AI turn-taking:
 
-No build step and no API keys. Everything runs in the browser.
+1. **Live Demo (`#demo`)**: Plays 5 real human conversations from LiveKit's public `livekit/eot-bench-data` (`CC-BY-4.0`, 4 English + 1 Zero-Shot Spanish) scored causally frame-by-frame by the **#1 Ona-Large ensemble** (`v6` Shared Trio 1.7B LoRA + 1.7B Frozen + 0.6B LoRA blended 50/50 in log-odds with `v4` AudioOnly 1.7B + 0.6B; zero turn labels). Visualizes both `P(turn over)` and Ona's 15-step **Continuous Volume Projection** (`+0.2s .. +3.0s` predicted future loudness in dB for caller & agent). Across all 5 real calls (20 pauses), a naive 700 ms timer cuts callers off **8 times**, while TurnDesk + Ona-Large has **0 cutoffs** (`AUC = 1.0000`). Includes a live voice/upload tester connected to `space/app.py` (with an instant browser fallback meter).
+2. **Predict (`#predict`)**: Displays Ona's verified LiveKit `eot-bench` accuracy/latency Pareto curves (71,654 English pause probes, `#1` at `734 ms` @ 5% cutoffs, `0.9916` ROC AUC, `0.9803` Zero-Shot Spanish AUC) alongside a seasonal multiple-regression hourly call-volume forecast (`R² = 0.969`, `MAPE = 11.4%` on held-out week 8) feeding Little's law + safety stock (`309` peak concurrent streams for 60 clinics).
+3. **Decide (`#decide`)**: Editable payoff table under uncertainty (EMV, maximax, maximin, minimax regret) that derives the break-even threshold `τ` used in the Live Demo (`τ = 0.83` for the clinic preset) and finds the cost-minimizing operating point on each model's real Pareto curve.
+4. **Deploy (`#deploy`)**: Live integer program (branch-and-bound via `javascript-lp-solver`) sizing the multi-tier model fleet to minimize hourly cost subject to GPU capacity, CPU capacity, and a latency SLA, with shadow-price sensitivity.
 
-```bash
-cd site
-python3 -m http.server 8000
-# open http://localhost:8000
-```
-
-Opening `site/index.html` directly also works. Dependencies load from CDNs: Google Fonts and `javascript-lp-solver@0.4.24` from jsDelivr.
-
-## Rebuild the data
+## Run locally (zero build step)
 
 ```bash
-python3 scripts/make_data.py      # standard library only
+cd site && python3 -m http.server 8000
+# Open http://localhost:8000
 ```
 
-- Reads `scripts/pareto_curves_source.json`: **real** official LiveKit `eot-bench` threshold sweeps for five Ona models (unmodified harness, pinned commit `ae834af9`, 71,654 English pause probes).
-- Writes `site/data/data.js`, plus two **simulated** CSVs: `call_volume_simulated.csv` (8 weeks of hourly calls for a hypothetical clinic line) and `pauses_simulated.csv` (3,000 labeled pauses used to fit the microphone-mode logistic model).
+## Run the live Ona-Large API locally (or deploy to Hugging Face Spaces)
 
-### Real Ona-36M demo traces (optional)
+`space/` contains a self-contained Docker + FastAPI server (`space/app.py`) running real **Ona-Large v6 (0.6B)** on CPU (`~1.7s` per clip) or MPS/CUDA:
 
-`site/data/traces.js` and `site/audio/` hold the real Ona-36M model's frame-by-frame P(end of turn) on short synthetic phone calls. They were computed offline, so the site needs no GPU server. To regenerate them, see `README_INFER.md` and `scripts/make_clips.py` / `scripts/infer_traces.py`. This needs the Ona-36M checkpoint (`ona_volume_v3.pt`, 148 MB). The checkpoint is not in this repo; it is available from the author on request.
-
-## Layout
-
-```
-site/                 the website (index.html + data/ + audio/)
-scripts/              data generation, trace inference, chat-log export
-chatlogs/             AI chat logs (prompts, iterations, design decisions), redacted
-docs/                 Ona benchmark report (source of the real curves)
+```bash
+ONA_CKPT_PATH=/path/to/ona_volume_omni_06b_v6.pt uvicorn space.app:app --port 7860
 ```
 
-## What is real, simulated, or missing
+The website's "Test your own voice" panel automatically detects `http://127.0.0.1:7860` or a deployed Hugging Face Space endpoint.
 
-- **Real:** Ona models and their official benchmark curves; Ona-36M demo traces (when present); all regression/EMV/IP computations.
-- **Simulated (labeled in the UI):** call volume, the pause dataset for the mic-mode model, dollar costs, hardware prices.
-- **Missing:** no live telephony integration; the full Ona model isn't served online (it needs a GPU).
+## Rebuild data & causal traces
 
-## AI tools used
+- `scripts/make_data.py` — extracts real LiveKit Pareto curves from `scripts/pareto_curves_source.json`, generates clearly labeled simulated call-volume & pause CSVs, and builds `site/data/data.js`.
+- `scripts/infer_ona_large.py` — downloads the 5 CC-BY-4.0 real human calls from `livekit/eot-bench-data` and runs the real 5-model Ona-Large (`v6 + v4`, 1.7B + 0.6B) ensemble causally to produce `site/data/traces_large.js` and `site/audio/real1..5.mp3`.
 
-Claude Code (Claude Opus 5.5) wrote and debugged the site and scripts. The Ona models were developed earlier with Claude, Gemini and Devin agents. Logs are in `chatlogs/`.
+## Folder guide
+
+- `site/` — static website (`index.html`, `data/`, `audio/`)
+- `space/` — FastAPI + Docker bundle for live Ona-Large v6 inference (`app.py`, `Dockerfile`, runtime modules)
+- `scripts/` — reproducible data & causal model inference scripts
+- `docs/` — verified Ona benchmark documentation (`BENCHMARKS_AND_MODELS.md`)
+- `chatlogs/` — redacted AI build & research transcripts
