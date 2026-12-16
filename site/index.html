@@ -288,7 +288,7 @@ footer{border-top:1px solid var(--line);color:var(--ink3);font-size:13px;padding
       <ul class="note" style="font-size:14px">
         <li><b>Ona models.</b> My own self-supervised turn-taking models, trained in Nov 2026 on open conversational speech. No human turn labels.</li>
         <li><b>Benchmark curves.</b> Official LiveKit <span class="mono">eot-bench</span> harness, unmodified, pinned commit <span class="mono">ae834af9</span>. 71,654 English pause probes. Every point on the Predict and Decide charts comes from those runs.</li>
-        <li><b>Demo traces.</b> Clips marked "Real Ona-36M" show the real model's frame-by-frame output on that audio, computed offline on my laptop CPU (about 40 s) and replayed here, so the site needs no GPU server. The audio uses synthetic macOS voices, so no real patient calls are involved. <b>Honest result:</b> on these out-of-domain voices the saved Ona-36M readout separates hesitations from true turn ends only weakly (the end-of-turn pause scores higher in 67% of random pairs). The default clip uses the in-browser stand-in model to show the decision logic clearly.</li>
+        <li><b>Demo traces.</b> Clips marked "Real Ona-36M" show the real model's frame-by-frame output on that audio, computed offline on my laptop CPU (about 40 s) and replayed here, so the site needs no GPU server. The audio uses synthetic macOS voices, so no real patient calls are involved. <b>Caveat:</b> the Ona-36M clips use the smallest model with a simplified backup readout (its tuned readout head was not saved) on robotic text-to-speech voices, so they understate Ona; there the end-of-turn pause scores higher than a hesitation in 67% of random pairs. The benchmark curves are the fair measure. The default clip uses the in-browser stand-in model to show the decision logic clearly.</li>
         <li><b>All math runs in your browser:</b> the regression fit, the EMV tables and the integer program (branch-and-bound via javascript-lp-solver).</li>
       </ul>
     </div>
@@ -312,6 +312,7 @@ footer{border-top:1px solid var(--line);color:var(--ink3);font-size:13px;padding
 
 <script src="data/data.js"></script>
 <script src="data/traces.js" onerror="window.ONA_TRACES=window.ONA_TRACES||null"></script>
+<script src="data/traces_large.js" onerror="window.ONA_TRACES_LARGE=window.ONA_TRACES_LARGE||null"></script>
 <script src="https://cdn.jsdelivr.net/npm/javascript-lp-solver@0.4.24/prod/solver.js"></script>
 <script>
 "use strict";
@@ -526,11 +527,11 @@ function simClip(){
     if(s[4]){const nxt=segs[i+1];const st=s[2],en=nxt?nxt[1]:st+1;pauses.push({start_s:st,end_s:en,type:s[4].type});
       const pen=s[4].type==="eot"?st+1.5:en;for(let t=st;t<pen;t+=1/hz){const f={sil:t-st,fall:s[4].fall,filler:s[4].filler,words:s[4].words};p[Math.round(t*hz)]=logit(f)}}
     });
-  return {id:"sim",title:"Simulated clinic call (in-browser model)",audio:null,duration_s:dur,hz,p,pauses,transcript,model:"in-browser logistic stand-in",sim:true};
+  return {id:"sim",scored:true,title:"Simulated clinic call (in-browser model)",audio:null,duration_s:dur,hz,p,pauses,transcript,model:"in-browser logistic stand-in",sim:true};
 }
 let CLIPS=[];let play=null;
 function initDemo(){
-  CLIPS=[simClip()].concat((Array.isArray(window.ONA_TRACES)?window.ONA_TRACES:[]).map(c=>Object.assign({},c,{title:"Real Ona-36M · "+c.title+" (synthetic voices)"})));
+  CLIPS=[simClip()].concat((Array.isArray(window.ONA_TRACES_LARGE)?window.ONA_TRACES_LARGE:[]).map(c=>Object.assign({},c,{scored:true,large:true,title:"Real Ona-Large · "+c.title+" (synthetic voices)"}))).concat((Array.isArray(window.ONA_TRACES)?window.ONA_TRACES:[]).map(c=>Object.assign({},c,{title:"Real Ona-36M, small model · "+c.title+" (synthetic voices)"})));
   $("#clipSel").innerHTML=CLIPS.map((c,i)=>`<option value="${i}">${c.title}</option>`).join("");
   $("#clipSel").onchange=()=>{stopPlay();drawClip(curClip(),0)};
   $("#playBtn").onclick=()=>play?stopPlay():startPlay();
@@ -543,9 +544,9 @@ function evaluate(c){ // compute decisions for naive timer and TurnDesk over the
   c.pauses.forEach(pa=>{const len=pa.end_s-pa.start_s;
     // naive: fires at 0.7s of silence
     const nf=pa.start_s+0.7;out.naive.push({pa,fire:nf<pa.end_s||pa.type==="eot"?Math.max(nf,pa.start_s+0.7):null});
-    let of=null;for(let t=pa.start_s;t<(c.sim&&pa.type==="eot"?pa.end_s+3:pa.end_s);t+=1/c.hz){const v=c.p[Math.round(t*c.hz)];if(v!=null&&v>=S.tau){of=t;break}}
+    let of=null;for(let t=pa.start_s;t<(c.scored&&pa.type==="eot"?pa.end_s+3:pa.end_s);t+=1/c.hz){const v=c.p[Math.round(t*c.hz)];if(v!=null&&v>=S.tau){of=t;break}}
     if(of===null&&pa.type==="eot")of=pa.start_s+3.0; // fallback timeout
-    if(c.sim)out.ona.push({pa,fire:of});});
+    if(c.scored)out.ona.push({pa,fire:of});});
   // for hold pauses, firing only counts if before the caller resumes
   const sum=list=>{let cut=0,lat=[];list.forEach(d=>{if(d.pa.type==="hold"){if(d.fire!==null&&d.fire<d.pa.end_s)cut++}else{lat.push(d.fire-d.pa.start_s)}});return{cut,lat:lat.length?lat.reduce((a,b)=>a+b,0)/lat.length:null}};
   return {out,naive:sum(out.naive),ona:sum(out.ona)};
@@ -573,13 +574,13 @@ function drawClip(c,t){
   // scoreboards (final)
   if(t>=c.duration_s-0.05||t===0){
     const f=t===0?null:ev;
-    $("#nCut").textContent=f?f.naive.cut:"–";$("#oCut").textContent=f&&c.sim?f.ona.cut:"–";
-    $("#nLat").textContent=f&&f.naive.lat!=null?Math.round(f.naive.lat*1000)+" ms":"–";$("#oLat").textContent=c.sim?(f&&f.ona.lat!=null?Math.round(f.ona.lat*1000)+" ms":"–"):"not scored";
+    $("#nCut").textContent=f?f.naive.cut:"–";$("#oCut").textContent=f&&c.scored?f.ona.cut:"–";
+    $("#nLat").textContent=f&&f.naive.lat!=null?Math.round(f.naive.lat*1000)+" ms":"–";$("#oLat").textContent=c.scored?(f&&f.ona.lat!=null?Math.round(f.ona.lat*1000)+" ms":"–"):"not scored";
   }
   return ev;
 }
 function realStats(c){const m=type=>{const v=[];c.pauses.filter(p=>p.type===type).forEach(p=>{for(let t=p.start_s;t<p.end_s;t+=1/c.hz){const x=c.p[Math.round(t*c.hz)];if(x!=null)v.push(x)}});return v.length?v.reduce((a,b)=>a+b,0)/v.length:0};
-  return `<div class="callout w" style="margin-top:10px;font-size:13px"><b>Real model output, shown as-is.</b> Mean P during hesitations: <b class="mono">${m("hold").toFixed(2)}</b> vs. during true turn ends: <b class="mono">${m("eot").toFixed(2)}</b>. On these synthetic text-to-speech voices (which Ona never trained on), the saved Ona-36M readout separates the two only weakly, and the jump to ~0.8 comes once the agent starts talking. It sits around 0.3 while the caller speaks, so read the line against that baseline, not against τ. The Ona-Large models behind the benchmark curves are much stronger but need a GPU. This gap is listed on the Data page.</div>`}
+  return `<div class="callout w" style="margin-top:10px;font-size:13px"><b>Real model output, shown as-is.</b> Mean P during hesitations: <b class="mono">${m("hold").toFixed(2)}</b> vs. during true turn ends: <b class="mono">${m("eot").toFixed(2)}</b>. ${c.large?"Ona-Large, run offline with the same scoring as the official LiveKit benchmark.":"This is the smallest Ona model with a simplified backup readout (the tuned readout head behind its benchmark result was not saved), on robotic text-to-speech voices unlike the real conversations it learned from. So this trace understates the model. Its baseline sits near 0.3 while the caller speaks; read the line against that, not against τ. The benchmark curves on the Predict page are the fair measure of Ona."}</div>`}
 let logged=new Set();
 function logEvents(c,ev,t){
   const L=$("#log");
