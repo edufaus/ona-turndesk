@@ -75,7 +75,13 @@ td.best{color:var(--acc);font-weight:700}
 .kpi{font:700 22px "JetBrains Mono"}
 .pill{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border-radius:999px;background:var(--bg2);border:1px solid var(--line);font-size:13px}
 .dot{width:8px;height:8px;border-radius:50%}
-#tl{position:relative}
+#tl{position:relative;cursor:pointer}
+.ctxbar{font-size:13px;color:var(--ink2);background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-top:12px}
+.ctxbar b{color:var(--acc2)}
+.trajgrid{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;margin-top:14px;align-items:stretch}
+@media(max-width:860px){.trajgrid{grid-template-columns:1fr}}
+.apibox{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.apibox input[type=text],.apibox input[type=url]{background:var(--bg2);border:1px solid var(--line);color:var(--ink);padding:8px 10px;border-radius:9px;font:13px Inter;width:100%}
 .trans{font-size:14px;min-height:64px;margin-top:10px;color:var(--ink2)}
 .trans .c{color:var(--ink)}
 .trans .a{color:var(--acc2)}
@@ -142,35 +148,66 @@ footer{border-top:1px solid var(--line);color:var(--ink3);font-size:13px;padding
 
 <!-- ======================================================= DEMO -->
 <section id="demo">
-  <h2>1 · Live demo: watch the agent decide when to talk</h2>
-  <p class="sub">Press play. The top line is the model's probability that the caller is done. Each time the caller pauses, two agents decide in parallel: a <b>naive 700 ms silence timer</b>, and <b>TurnDesk</b>, which responds when the probability crosses the threshold set on the Decide page.</p>
+  <h2>1 · Live demo: real Ona-Large on real human calls</h2>
+  <p class="sub">Press play (or click anywhere on the timeline to scrub). Every call below is <b>real human speech</b> from LiveKit's CC-BY-4.0 benchmark, scored causally frame-by-frame by the <b>#1 Ona-Large ensemble</b> (v6 Shared Trio + v4 AudioOnly, 1.7B + 0.6B, zero turn labels). Two agents decide in parallel at every pause: a <b>naive 700 ms silence timer</b>, and <b>TurnDesk</b> using threshold τ from the Decide page.</p>
   <div class="card">
     <div class="row" style="justify-content:space-between">
       <div class="row">
         <select id="clipSel" style="width:auto"></select>
         <button class="btn pri" id="playBtn">▶ Play</button>
-        <button class="btn" id="micBtn">🎙 Use my microphone</button>
+        <button class="btn" id="micBtn">🎙 Test your own voice</button>
       </div>
       <div class="row">
         <span class="pill">threshold τ = <b class="mono" id="tauLbl">0.70</b></span>
-        <span id="srcTag" class="tag"></span>
+        <span id="srcTag" class="tag real">real Ona-Large · real speech</span>
       </div>
     </div>
-    <svg id="tl" class="chart" viewBox="0 0 1000 250" style="margin-top:14px"></svg>
-    <div class="legend"><span><i style="background:var(--acc)"></i>P(turn over)</span><span><i style="background:rgba(255,180,84,.55)"></i>caller hesitation (hold)</span><span><i style="background:rgba(124,242,195,.35)"></i>true end of turn</span><span><i style="background:var(--bad)"></i>agent would cut in</span><span><i style="background:var(--acc2)"></i>agent responds</span></div>
+    <div class="ctxbar" id="ctxBar" style="display:none"></div>
+    <svg id="tl" class="chart" viewBox="0 0 1000 250" style="margin-top:12px"></svg>
+    <div class="legend"><span><i style="background:var(--acc)"></i>Ona-Large P(turn over)</span><span><i style="background:rgba(255,180,84,.55)"></i>real hesitation (hold)</span><span><i style="background:rgba(124,242,195,.35)"></i>true end of turn</span><span><i style="background:var(--bad)"></i>agent cuts caller off</span><span><i style="background:var(--acc2)"></i>TurnDesk responds</span><span class="note" style="margin-left:auto">Click timeline to scrub</span></div>
     <div class="trans" id="trans"></div>
   </div>
-  <div class="grid g2" style="margin-top:14px">
-    <div class="card"><h3>Naive 700 ms timer</h3><div class="row"><div><div class="kpi" id="nCut">0</div><div class="note">callers cut off</div></div><div style="margin-left:30px"><div class="kpi" id="nLat">–</div><div class="note">avg response delay</div></div></div></div>
-    <div class="card"><h3>TurnDesk (τ from Decide page)</h3><div class="row"><div><div class="kpi" id="oCut">0</div><div class="note">callers cut off</div></div><div style="margin-left:30px"><div class="kpi" id="oLat">–</div><div class="note">avg response delay</div></div></div></div>
+  <div class="trajgrid">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px">
+        <h3 style="margin:0">Continuous Volume Projection (+0.2s → +3.0s ahead)</h3>
+        <span class="tag real">Ona-Large v6 · 0 turn labels</span>
+      </div>
+      <p class="note" id="trajNote" style="margin:0 0 8px">Ona predicts future speaking loudness in dB for both speakers at every frame. Turn-ends are read straight off predicted silence (&lt; −22 dB) and partner onset.</p>
+      <svg id="trajChart" class="chart" viewBox="0 0 560 155"></svg>
+      <div class="legend"><span><i style="background:var(--acc)"></i>Caller predicted dB</span><span><i style="background:var(--acc2)"></i>Agent predicted takeover dB</span><span><i style="background:rgba(255,107,107,.7)"></i>−22 dB silence boundary</span></div>
+    </div>
+    <div class="grid" style="gap:14px">
+      <div class="card"><h3>Naive 700 ms timer</h3><div class="row"><div><div class="kpi" id="nCut">0</div><div class="note">callers cut off</div></div><div style="margin-left:30px"><div class="kpi" id="nLat">–</div><div class="note">avg response delay</div></div></div></div>
+      <div class="card"><h3>TurnDesk · Ona-Large (τ from Decide)</h3><div class="row"><div><div class="kpi" id="oCut">0</div><div class="note">callers cut off</div></div><div style="margin-left:30px"><div class="kpi" id="oLat">–</div><div class="note">avg response delay</div></div></div></div>
+    </div>
   </div>
   <div class="card" style="margin-top:14px"><h3>Event log</h3><div class="log" id="log"></div></div>
   <div class="card" id="micCard" style="margin-top:14px;display:none">
-    <h3>Microphone mode <span class="tag sim">in-browser model</span></h3>
-    <p class="note">Talk, then pause. A lightweight logistic model runs in your browser. It uses silence length, the energy fall at the end of your phrase, trailing fillers ("um", "and", "so", when your browser supports speech recognition) and phrase length. Audio never leaves your device. This is a stand-in: the full Ona model needs a GPU.</p>
-    <div class="gauge"><div id="micG"></div></div>
-    <div class="row" style="justify-content:space-between;margin-top:8px"><span class="mono" id="micP">P = 0.00</span><span id="micState" class="pill">listening…</span></div>
-    <div class="note mono" id="micFeat" style="margin-top:6px"></div>
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <h3 style="margin:0">Test with your own voice or audio file</h3>
+      <span class="pill" id="apiBadge"><span class="dot" id="apiDot" style="background:var(--ink3)"></span><span id="apiStatus">Checking live Ona-Large API…</span></span>
+    </div>
+    <p class="note" style="margin-top:0"><b>1. Live Ona-Large API test:</b> record a short phrase (stop mid-sentence vs. finish your thought) or upload a `.wav`/`.mp3`/`.webm` clip to score it on the real Ona-Large v6 (0.6B) model and inspect its predicted future loudness curve. <b>2. Instant continuous mic meter:</b> runs locally in your browser with zero latency.</p>
+    <div class="grid g2">
+      <label class="f">Optional agent question context<input type="text" id="apiCtx" value="How can I help you today?"></label>
+      <label class="f">Ona-Large API endpoint (auto-detects HF Space or localhost)<input type="url" id="apiUrl" value="https://eduard-faus-ona-turndesk-api.hf.space"></label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn pri" id="recApiBtn">● Record &amp; score on Ona-Large</button>
+      <label class="btn" style="cursor:pointer">📁 Upload audio file<input type="file" id="uploadAudio" accept="audio/*" style="display:none"></label>
+      <button class="btn" id="liveMicBtn">🎙 Instant browser meter</button>
+    </div>
+    <div id="apiRes" style="display:none;margin-top:12px">
+      <div class="callout" id="apiSummary" style="margin:0 0 10px"></div>
+      <svg id="apiTraj" class="chart" viewBox="0 0 560 140"></svg>
+    </div>
+    <div class="apibox" id="browserMicBox" style="display:none">
+      <div class="note" style="margin-bottom:6px"><b>Instant browser meter</b> <span class="tag sim">in-browser logistic fallback</span></div>
+      <div class="gauge"><div id="micG"></div></div>
+      <div class="row" style="justify-content:space-between;margin-top:8px"><span class="mono" id="micP">P = 0.00</span><span id="micState" class="pill">listening…</span></div>
+      <div class="note mono" id="micFeat" style="margin-top:6px"></div>
+    </div>
   </div>
 </section>
 
@@ -288,8 +325,8 @@ footer{border-top:1px solid var(--line);color:var(--ink3);font-size:13px;padding
       <ul class="note" style="font-size:14px">
         <li><b>Ona models.</b> My own self-supervised turn-taking models, trained in Nov 2026 on open conversational speech. No human turn labels.</li>
         <li><b>Benchmark curves.</b> Official LiveKit <span class="mono">eot-bench</span> harness, unmodified, pinned commit <span class="mono">ae834af9</span>. 71,654 English pause probes. Every point on the Predict and Decide charts comes from those runs.</li>
-        <li><b>Demo traces.</b> Clips marked "Real Ona-36M" show the real model's frame-by-frame output on that audio, computed offline on my laptop CPU (about 40 s) and replayed here, so the site needs no GPU server. The audio uses synthetic macOS voices, so no real patient calls are involved. <b>Caveat:</b> the Ona-36M clips use the smallest model with a simplified backup readout (its tuned readout head was not saved) on robotic text-to-speech voices, so they understate Ona; there the end-of-turn pause scores higher than a hesitation in 67% of random pairs. The benchmark curves are the fair measure. The default clip uses the in-browser stand-in model to show the decision logic clearly.</li>
-        <li><b>All math runs in your browser:</b> the regression fit, the EMV tables and the integer program (branch-and-bound via javascript-lp-solver).</li>
+        <li><b>Demo calls &amp; traces.</b> All 5 calls in the Live Demo are real human conversations from LiveKit's public <span class="mono">livekit/eot-bench-data</span> validation split (licensed CC-BY-4.0, including 1 Zero-Shot Spanish call). Every probability curve and 15-step future loudness trajectory (`+0.2s .. +3.0s` dB) is strictly causal output from the real <b>#1 Ona-Large ensemble</b> (<span class="mono">v6</span> Shared Trio 1.7B LoRA + 1.7B Frozen + 0.6B LoRA, blended 50/50 in log-odds with <span class="mono">v4</span> AudioOnly 1.7B + 0.6B), evaluated offline on Apple Silicon with <span class="mono">scripts/infer_ona_large.py</span> and replayed frame-by-frame alongside the real audio.</li>
+        <li><b>Live API &amp; browser math.</b> The regression fit, EMV tables, Pareto operating-point search and integer program (branch-and-bound via javascript-lp-solver) all run live in your browser. The "Test your own voice" panel connects to a live FastAPI endpoint (<span class="mono">space/app.py</span>) running real Ona-Large v6 (0.6B), with an automatic in-browser fallback meter if offline.</li>
       </ul>
     </div>
     <div class="card">
@@ -298,7 +335,7 @@ footer{border-top:1px solid var(--line);color:var(--ink3);font-size:13px;padding
         <li><span class="tag sim">sim</span> Hourly call volume (8 weeks) for a hypothetical clinic line. Real equivalents: the phone system's call-detail records (Twilio, Five9 and RingCentral all export them).</li>
         <li><span class="tag sim">sim</span> 3,000 labeled pauses that fit the microphone-mode logistic model. Real equivalent: label pauses in recorded calls with consent, or use public sets such as Switchboard and Fisher (licensed through the LDC).</li>
         <li><span class="tag">assumed</span> Dollar costs of cutting someone off or leaving dead air, and hardware prices. Real equivalent: A/B tests that measure hang-up and complaint rates, plus cloud price sheets.</li>
-        <li><span class="tag">missing</span> No live telephony integration. The full Ona model is not served online; it needs a GPU, and the site deliberately avoids depending on a server that could go down during grading.</li>
+        <li><span class="tag">missing</span> No live telephony integration (SIP/PSTN carrier connection to a live phone number). The live API scores recorded or uploaded clips asynchronously rather than streaming 40 ms WebRTC telephony frames.</li>
       </ul>
     </div>
   </div>
@@ -311,7 +348,6 @@ footer{border-top:1px solid var(--line);color:var(--ink3);font-size:13px;padding
 <footer>Ona TurnDesk · TO 301 optional AI project · Eduard Faus Gil · Built with AI coding tools; the models, data sources and limits are disclosed on the Data page.</footer>
 
 <script src="data/data.js"></script>
-<script src="data/traces.js" onerror="window.ONA_TRACES=window.ONA_TRACES||null"></script>
 <script src="data/traces_large.js" onerror="window.ONA_TRACES_LARGE=window.ONA_TRACES_LARGE||null"></script>
 <script src="https://cdn.jsdelivr.net/npm/javascript-lp-solver@0.4.24/prod/solver.js"></script>
 <script>
@@ -529,66 +565,94 @@ function simClip(){
     });
   return {id:"sim",scored:true,title:"Simulated clinic call (in-browser model)",audio:null,duration_s:dur,hz,p,pauses,transcript,model:"in-browser logistic stand-in",sim:true};
 }
-let CLIPS=[];let play=null;
+let CLIPS=[];let play=null;let curT=0;
 function initDemo(){
-  CLIPS=[simClip()].concat((Array.isArray(window.ONA_TRACES_LARGE)?window.ONA_TRACES_LARGE:[]).map(c=>Object.assign({},c,{scored:true,large:true,title:"Real Ona-Large · "+c.title+" (synthetic voices)"}))).concat((Array.isArray(window.ONA_TRACES)?window.ONA_TRACES:[]).map(c=>Object.assign({},c,{title:"Real Ona-36M, small model · "+c.title+" (synthetic voices)"})));
+  const real=(Array.isArray(window.ONA_TRACES_LARGE)?window.ONA_TRACES_LARGE:[]).map(c=>Object.assign({},c,{scored:true,large:true,title:"Ona-Large · "+c.title}));
+  CLIPS=real.length?real:[simClip()];
   $("#clipSel").innerHTML=CLIPS.map((c,i)=>`<option value="${i}">${c.title}</option>`).join("");
-  $("#clipSel").onchange=()=>{stopPlay();drawClip(curClip(),0)};
+  $("#clipSel").onchange=()=>{stopPlay();curT=0;logged=new Set();$("#log").innerHTML="";drawClip(curClip(),0)};
   $("#playBtn").onclick=()=>play?stopPlay():startPlay();
+  // Click/scrub timeline to inspect any pause or frame
+  $("#tl").onclick=e=>{
+    const c=curClip(),r=$("#tl").getBoundingClientRect();
+    const x=(e.clientX-r.left)/r.width*1000;
+    const t=Math.max(0,Math.min(c.duration_s,(x-40)/(1000-40-10)*c.duration_s));
+    curT=t;if(audio){try{audio.currentTime=t}catch(_){}}
+    logged=new Set();$("#log").innerHTML="";const ev=drawClip(c,t);logEvents(c,ev,t);
+  };
   const q=new URLSearchParams(location.search);if(q.has("clip"))$("#clipSel").value=q.get("clip");
-  if(q.has("t")){const c=curClip(),t=+q.get("t");const ev=drawClip(c,t);logEvents(c,ev,t);if(t>=c.duration_s)drawClip(c,c.duration_s)}else drawClip(curClip(),0);
+  if(q.has("t")){const c=curClip(),t=+q.get("t");curT=t;const ev=drawClip(c,t);logEvents(c,ev,t);if(t>=c.duration_s)drawClip(c,c.duration_s)}else drawClip(curClip(),0);
 }
 const curClip=()=>CLIPS[+$("#clipSel").value||0];
 function evaluate(c){ // compute decisions for naive timer and TurnDesk over the whole clip
   const out={naive:[],ona:[]};
-  c.pauses.forEach(pa=>{const len=pa.end_s-pa.start_s;
+  c.pauses.forEach(pa=>{
     // naive: fires at 0.7s of silence
     const nf=pa.start_s+0.7;out.naive.push({pa,fire:nf<pa.end_s||pa.type==="eot"?Math.max(nf,pa.start_s+0.7):null});
-    let of=null;for(let t=pa.start_s;t<(c.scored&&pa.type==="eot"?pa.end_s+3:pa.end_s);t+=1/c.hz){const v=c.p[Math.round(t*c.hz)];if(v!=null&&v>=S.tau){of=t;break}}
-    if(of===null&&pa.type==="eot")of=pa.start_s+3.0; // fallback timeout
+    let of=null;for(let t=pa.start_s;t<=pa.end_s;t+=1/c.hz){const v=c.p[Math.round(t*c.hz)];if(v!=null&&v>=S.tau){of=t;break}}
+    if(of===null&&pa.type==="eot")of=pa.start_s+Math.max(1.5,pa.end_s-pa.start_s); // fallback timeout if τ above peak
     if(c.scored)out.ona.push({pa,fire:of});});
-  // for hold pauses, firing only counts if before the caller resumes
   const sum=list=>{let cut=0,lat=[];list.forEach(d=>{if(d.pa.type==="hold"){if(d.fire!==null&&d.fire<d.pa.end_s)cut++}else{lat.push(d.fire-d.pa.start_s)}});return{cut,lat:lat.length?lat.reduce((a,b)=>a+b,0)/lat.length:null}};
   return {out,naive:sum(out.naive),ona:sum(out.ona)};
 }
+function drawTraj(svg,callerDb,partnerDb,W=560,H=155){
+  svg.innerHTML="";if(!callerDb||!callerDb.length)return;
+  const m={l:42,r:10,t:10,b:26};
+  const {X,Y}=axes(svg,W,H,m,[0.2,3.0],[-36,6],v=>"+"+v.toFixed(1)+"s",v=>v+" dB",[0.2,1.0,2.0,3.0],[-35,-22,-10,5]);
+  el("line",{x1:m.l,x2:W-m.r,y1:Y(-22),y2:Y(-22),stroke:"#ff6b6b","stroke-dasharray":"4 4","stroke-opacity":.75},svg);
+  const pts=arr=>arr.map((v,i)=>X(0.2+i*0.2)+","+Y(Math.max(-36,Math.min(6,v)))).join(" ");
+  if(partnerDb&&partnerDb.length)el("polyline",{points:pts(partnerDb),fill:"none",stroke:"#5aa9ff","stroke-width":2,"stroke-dasharray":"5 3"},svg);
+  el("polyline",{points:pts(callerDb),fill:"none",stroke:"#7cf2c3","stroke-width":2.4},svg);
+}
 function drawClip(c,t){
-  const svg=$("#tl");svg.innerHTML="";const W=1000,H=250,m={l:40,r:10,t:14,b:60};
+  const svg=$("#tl");svg.innerHTML="";const W=1000,H=250,m={l:40,r:10,t:14,b:52};
   const X=v=>m.l+v/c.duration_s*(W-m.l-m.r),Y=v=>m.t+(1-v)*(H-m.t-m.b);
-  c.pauses.forEach(pa=>el("rect",{x:X(pa.start_s),y:m.t,width:Math.max(1,X(pa.end_s)-X(pa.start_s)),height:H-m.t-m.b,fill:pa.type==="hold"?"rgba(255,180,84,.18)":"rgba(124,242,195,.13)"},svg));
+  c.pauses.forEach(pa=>el("rect",{x:X(pa.start_s),y:m.t,width:Math.max(1,X(pa.end_s)-X(pa.start_s)),height:H-m.t-m.b,fill:pa.type==="hold"?"rgba(255,180,84,.20)":"rgba(124,242,195,.15)"},svg));
   [0,.5,1].forEach(v=>{el("line",{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),stroke:"#232733"},svg);txt(svg,m.l-6,Y(v)+4,v.toFixed(1),{"text-anchor":"end"})});
-  el("line",{x1:m.l,x2:W-m.r,y1:Y(S.tau),y2:Y(S.tau),stroke:"#7cf2c3","stroke-dasharray":"5 5","stroke-opacity":.7},svg);
-  txt(svg,W-m.r,Y(S.tau)-5,"τ",{"text-anchor":"end",fill:"#7cf2c3"});
-  // speech bars
-  c.transcript.forEach(s=>el("rect",{x:X(s.start_s),y:H-m.b+14+(s.speaker==="agent"?18:0),width:Math.max(2,X(s.end_s)-X(s.start_s)),height:12,rx:4,fill:s.speaker==="agent"?"#5aa9ff":"#eef0f4","fill-opacity":s.speaker==="agent"?.8:.55},svg));
-  txt(svg,4,H-m.b+24,"caller",{"font-size":10});txt(svg,4,H-m.b+42,"agent",{"font-size":10});
-  {const pts=[];for(let i=0;i<c.p.length;i++)pts.push(X(i/c.hz)+","+Y(c.p[i]));el("polyline",{points:pts.join(" "),fill:"none",stroke:"#7cf2c3","stroke-width":1.2,"stroke-opacity":.22},svg)}
+  el("line",{x1:m.l,x2:W-m.r,y1:Y(S.tau),y2:Y(S.tau),stroke:"#7cf2c3","stroke-dasharray":"5 5","stroke-opacity":.75},svg);
+  txt(svg,W-m.r,Y(S.tau)-5,"τ = "+S.tau.toFixed(2),{"text-anchor":"end",fill:"#7cf2c3","font-weight":600});
+  // speech bars (caller turns)
+  c.transcript.filter(s=>s.speaker==="caller"&&s.end_s>s.start_s).forEach(s=>el("rect",{x:X(s.start_s),y:H-m.b+14,width:Math.max(2,X(s.end_s)-X(s.start_s)),height:14,rx:4,fill:"#eef0f4","fill-opacity":.55},svg));
+  txt(svg,4,H-m.b+25,"caller",{"font-size":10});
+  {const pts=[];for(let i=0;i<c.p.length;i++)pts.push(X(i/c.hz)+","+Y(c.p[i]));el("polyline",{points:pts.join(" "),fill:"none",stroke:"#7cf2c3","stroke-width":1.2,"stroke-opacity":.25},svg)}
   const n=Math.min(c.p.length,Math.round(t*c.hz)+1);
-  if(n>1){const pts=[];for(let i=0;i<n;i++)pts.push(X(i/c.hz)+","+Y(c.p[i]));el("polyline",{points:pts.join(" "),fill:"none",stroke:"#7cf2c3","stroke-width":2},svg)}
-  // decisions up to t
+  if(n>1){const pts=[];for(let i=0;i<n;i++)pts.push(X(i/c.hz)+","+Y(c.p[i]));el("polyline",{points:pts.join(" "),fill:"none",stroke:"#7cf2c3","stroke-width":2.2},svg)}
+  // decisions up to t (or previewed faintly at t=0)
   const ev=evaluate(c);
   ev.out.ona.forEach(d=>{if(d.fire!==null&&d.fire<=t){const bad=d.pa.type==="hold"&&d.fire<d.pa.end_s;el("circle",{cx:X(d.fire),cy:Y(S.tau),r:6,fill:bad?"#ff6b6b":"#5aa9ff"},svg)}});
   ev.out.naive.forEach(d=>{if(d.fire!==null&&d.fire<=t){const bad=d.pa.type==="hold"&&d.fire<d.pa.end_s;el("path",{d:`M${X(d.fire)-5} ${H-m.b+4} l5 -8 l5 8 z`,fill:bad?"#ff6b6b":"#8a91a1"},svg)}});
-  el("line",{x1:X(t),x2:X(t),y1:m.t,y2:H-m.b,stroke:"#eef0f4","stroke-opacity":.5},svg);
-  $("#srcTag").className="tag "+(c.sim?"sim":"real");$("#srcTag").textContent=c.sim?"simulated":"real model output";
-  $("#trans").innerHTML=(c.transcript.filter(s=>s.start_s<=t).slice(-3).map(s=>`<div class="${s.speaker==="agent"?"a":"c"}"><b>${s.speaker==="agent"?"Agent":"Caller"}:</b> ${s.text}</div>`).join("")||`<span class="note">${c.model}</span>`)+(c.sim?"":realStats(c));
-  // scoreboards (final)
-  if(t>=c.duration_s-0.05||t===0){
-    const f=t===0?null:ev;
-    $("#nCut").textContent=f?f.naive.cut:"–";$("#oCut").textContent=f&&c.scored?f.ona.cut:"–";
-    $("#nLat").textContent=f&&f.naive.lat!=null?Math.round(f.naive.lat*1000)+" ms":"–";$("#oLat").textContent=c.scored?(f&&f.ona.lat!=null?Math.round(f.ona.lat*1000)+" ms":"–"):"not scored";
+  el("line",{x1:X(t),x2:X(t),y1:m.t,y2:H-m.b,stroke:"#eef0f4","stroke-opacity":.55},svg);
+  if(c.agent_prompt){$("#ctxBar").style.display="block";$("#ctxBar").innerHTML=`<b>Prior agent utterance (context read by Ona-Large):</b> "${c.agent_prompt}"`}else{$("#ctxBar").style.display="none"}
+  $("#srcTag").className="tag "+(c.sim?"sim":"real");$("#srcTag").textContent=c.sim?"simulated":"real Ona-Large · real speech";
+  // Live 15-step future loudness trajectory at time t (or at the final EOT if t===0)
+  if(c.traj_db&&c.traj_db.length){
+    const ti=Math.min(c.traj_db.length-1,Math.max(0,Math.round((t>0?t:c.pauses[c.pauses.length-1].start_s+0.5)*(c.traj_hz||5))));
+    const pair=c.traj_db[ti];drawTraj($("#trajChart"),pair[0],pair[1]);
+    const cPeak=Math.max(...pair[0].slice(2)),pPeak=Math.max(...pair[1].slice(1,10)),pv=c.p[Math.min(c.p.length-1,Math.round((t>0?t:c.pauses[c.pauses.length-1].start_s+0.5)*c.hz))]||0;
+    $("#trajNote").innerHTML=`At <b class="mono">${(t>0?t:c.pauses[c.pauses.length-1].start_s+0.5).toFixed(2)}s</b> (P = <b class="mono">${pv.toFixed(2)}</b>): Ona forecasts caller max loudness <b class="mono">${cPeak.toFixed(1)} dB</b> &amp; agent takeover <b class="mono">${pPeak.toFixed(1)} dB</b> over the next 3.0s → <b>${pv>=S.tau?"RESPOND":"HOLD"}</b>.`;
   }
+  const spoken=c.transcript.filter(s=>s.speaker==="caller"&&s.start_s<=Math.max(t,0.01));
+  $("#trans").innerHTML=(spoken.length?spoken.slice(-3).map(s=>`<div class="c"><b>Caller:</b> ${s.text}</div>`).join(""):`<span class="note">${c.model} · ${c.source||""}</span>`)+(c.sim?"":realStats(c));
+  // Show full-call comparison KPIs immediately so changing τ updates scoreboards live
+  const f=ev;
+  $("#nCut").textContent=f.naive.cut;$("#oCut").textContent=f.ona.cut;
+  $("#nLat").textContent=f.naive.lat!=null?Math.round(f.naive.lat*1000)+" ms":"–";
+  $("#oLat").textContent=f.ona.lat!=null?Math.round(f.ona.lat*1000)+" ms":"–";
   return ev;
 }
-function realStats(c){const m=type=>{const v=[];c.pauses.filter(p=>p.type===type).forEach(p=>{for(let t=p.start_s;t<p.end_s;t+=1/c.hz){const x=c.p[Math.round(t*c.hz)];if(x!=null)v.push(x)}});return v.length?v.reduce((a,b)=>a+b,0)/v.length:0};
-  return `<div class="callout w" style="margin-top:10px;font-size:13px"><b>Real model output, shown as-is.</b> Mean P during hesitations: <b class="mono">${m("hold").toFixed(2)}</b> vs. during true turn ends: <b class="mono">${m("eot").toFixed(2)}</b>. ${c.large?"Ona-Large, run offline with the same scoring as the official LiveKit benchmark.":"This is the smallest Ona model with a simplified backup readout (the tuned readout head behind its benchmark result was not saved), on robotic text-to-speech voices unlike the real conversations it learned from. So this trace understates the model. Its baseline sits near 0.3 while the caller speaks; read the line against that, not against τ. The benchmark curves on the Predict page are the fair measure of Ona."}</div>`}
+function realStats(c){
+  const maxP=type=>{const v=[];c.pauses.filter(p=>p.type===type).forEach(p=>{let mx=0;for(let t=p.start_s;t<=p.end_s;t+=1/c.hz){const x=c.p[Math.round(t*c.hz)];if(x!=null&&x>mx)mx=x}v.push(mx)});return v};
+  const h=maxP("hold"),e=maxP("eot");
+  const hm=h.length?h.reduce((a,b)=>a+b,0)/h.length:0,hmax=h.length?Math.max(...h):0,em=e.length?e.reduce((a,b)=>a+b,0)/e.length:0;
+  return `<div class="callout" style="margin-top:10px;font-size:13px"><b>Real Ona-Large output on real human audio (${c.dataset_id}, CC-BY-4.0):</b> Peak P across ${h.length} hesitation${h.length===1?"":"s"}: mean <b class="mono">${hm.toFixed(2)}</b> (max <b class="mono">${hmax.toFixed(2)}</b>) vs. true turn end: <b class="mono">${em.toFixed(2)}</b>. Model: <span class="mono">${c.model}</span>.</div>`}
 let logged=new Set();
 function logEvents(c,ev,t){
   const L=$("#log");
   ev.out.ona.forEach((d,i)=>{const key="o"+i;if(d.fire!==null&&d.fire<=t&&!logged.has(key)){logged.add(key);const bad=d.pa.type==="hold"&&d.fire<d.pa.end_s;
-    L.innerHTML+=`<div class="${bad?"bad":"ok"}">[${d.fire.toFixed(2)}s] TurnDesk ${bad?"would cut in during a hesitation ✗":(d.pa.type==="eot"?"responds "+Math.round((d.fire-d.pa.start_s)*1000)+" ms after the caller stopped ✓":"holds ✓")}</div>`;L.scrollTop=1e9}});
+    L.innerHTML+=`<div class="${bad?"bad":"ok"}">[${d.fire.toFixed(2)}s] TurnDesk (Ona-Large) ${bad?"cuts in during a hesitation ✗":(d.pa.type==="eot"?"responds "+Math.round((d.fire-d.pa.start_s)*1000)+" ms after the caller stopped ✓":"holds ✓")}</div>`;L.scrollTop=1e9}});
   ev.out.naive.forEach((d,i)=>{const key="n"+i;if(d.fire!==null&&d.fire<=t&&!logged.has(key)){logged.add(key);const bad=d.pa.type==="hold"&&d.fire<d.pa.end_s;
     if(bad||d.pa.type==="eot"){L.innerHTML+=`<div class="${bad?"bad":"mid"}">[${d.fire.toFixed(2)}s] 700 ms timer ${bad?"cuts the caller off mid-sentence ✗":"responds after 700 ms"}</div>`;L.scrollTop=1e9}}});
-  ev.out.ona.forEach((d,i)=>{const key="h"+i;if(d.pa.type==="hold"&&t>=d.pa.end_s&&!logged.has(key)&&!(d.fire!==null&&d.fire<d.pa.end_s)){logged.add(key);L.innerHTML+=`<div class="ok">[${d.pa.end_s.toFixed(2)}s] TurnDesk waited through a ${Math.round((d.pa.end_s-d.pa.start_s)*1000)} ms hesitation ✓</div>`;L.scrollTop=1e9}});
+  ev.out.ona.forEach((d,i)=>{const key="h"+i;if(d.pa.type==="hold"&&t>=d.pa.end_s&&!logged.has(key)&&!(d.fire!==null&&d.fire<d.pa.end_s)){logged.add(key);L.innerHTML+=`<div class="ok">[${d.pa.end_s.toFixed(2)}s] TurnDesk waited cleanly through a ${Math.round((d.pa.end_s-d.pa.start_s)*1000)} ms hesitation ✓</div>`;L.scrollTop=1e9}});
 }
 let audio=null;
 function startPlay(){
@@ -596,17 +660,66 @@ function startPlay(){
   const t0=performance.now();
   if(c.audio){audio=new Audio(c.audio);audio.play().catch(()=>{})}
   const tick=()=>{const t=audio&&!audio.paused?audio.currentTime:(performance.now()-t0)/1000;
-    const ev=drawClip(c,Math.min(t,c.duration_s));logEvents(c,ev,t);
-    if(t<c.duration_s&&play)play=requestAnimationFrame(tick);else{drawClip(c,c.duration_s);stopPlay(true)}};
+    curT=Math.min(t,c.duration_s);
+    const ev=drawClip(c,curT);logEvents(c,ev,curT);
+    if(t<c.duration_s&&play)play=requestAnimationFrame(tick);else{curT=c.duration_s;drawClip(c,c.duration_s);stopPlay(true)}};
   play=requestAnimationFrame(tick);
 }
 function stopPlay(done){if(play)cancelAnimationFrame(play);play=null;if(audio){audio.pause();audio=null}$("#playBtn").textContent="▶ Play";}
 
-/* ---------------- MIC MODE ---------------- */
-let mic=null;
+/* ---------------- LIVE ONA-LARGE API + MIC MODE ---------------- */
+let mic=null,apiRec=null,apiChunks=[];
+async function probeApi(){
+  const candidates=[$("#apiUrl").value.trim().replace(/\/$/,""),"http://127.0.0.1:7860"];
+  for(const u of candidates){
+    if(!u)continue;
+    try{
+      const r=await fetch(u+"/health",{signal:AbortSignal.timeout(3500)});
+      if(r.ok){
+        const j=await r.json();
+        $("#apiUrl").value=u;
+        if(j.ready){$("#apiDot").style.background="var(--good)";$("#apiStatus").textContent="Live Ona-Large API ready ("+j.device+")";return true}
+        $("#apiDot").style.background="var(--warn)";$("#apiStatus").textContent="Live Ona-Large API warming up (~15s)…";return false;
+      }
+    }catch(_){}
+  }
+  $("#apiDot").style.background="var(--ink3)";$("#apiStatus").textContent="Live API offline · instant browser meter available";return false;
+}
+async function sendToOnaApi(blob,filename){
+  const base=$("#apiUrl").value.trim().replace(/\/$/,"");
+  $("#apiRes").style.display="block";
+  $("#apiSummary").innerHTML=`Sending audio to <b>${base}/score</b> (real Ona-Large v6)…`;
+  const fd=new FormData();fd.append("file",blob,filename);fd.append("context",$("#apiCtx").value||"");fd.append("mode","end");
+  try{
+    const r=await fetch(base+"/score",{method:"POST",body:fd});
+    if(!r.ok)throw new Error("HTTP "+r.status+" · "+(await r.text()).slice(0,120));
+    const j=await r.json();
+    const act=j.p_eot>=S.tau?"RESPOND NOW":(j.p_eot>=S.tau*0.6?"BACK-CHANNEL (\"mm-hm\")":"WAIT / HOLD");
+    $("#apiSummary").innerHTML=`<b>Real Ona-Large v6 result (${j.latency_ms} ms):</b> P(turn over) = <b class="mono">${j.p_eot.toFixed(3)}</b> (trailing silence ${j.sil_s.toFixed(2)}s, clip ${j.duration_s.toFixed(1)}s) · vs. τ = <b class="mono">${S.tau.toFixed(2)}</b> → <b>${act}</b>.`;
+    drawTraj($("#apiTraj"),j.traj_db_caller,j.traj_db_partner,560,140);
+  }catch(e){
+    $("#apiSummary").innerHTML=`<b>Live API unreachable (${e.message}).</b> Start the local server (<span class="mono">uvicorn space.app:app --port 7860</span>) or deploy <span class="mono">space/</span> to Hugging Face Spaces, or click <b>Instant browser meter</b> below.`;
+    $("#apiTraj").innerHTML="";
+  }
+}
+async function toggleApiRecord(){
+  if(apiRec&&apiRec.state==="recording"){apiRec.stop();return}
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    apiChunks=[];apiRec=new MediaRecorder(stream);
+    apiRec.ondataavailable=e=>{if(e.data.size)apiChunks.push(e.data)};
+    apiRec.onstop=()=>{stream.getTracks().forEach(t=>t.stop());$("#recApiBtn").textContent="● Record & score on Ona-Large";const blob=new Blob(apiChunks,{type:apiRec.mimeType||"audio/webm"});sendToOnaApi(blob,"recording.webm")};
+    apiRec.start();$("#recApiBtn").textContent="■ Stop & score now";
+  }catch(e){$("#apiRes").style.display="block";$("#apiSummary").textContent="Microphone unavailable: "+e.message}
+}
+function toggleMicPanel(){
+  const card=$("#micCard");const show=card.style.display==="none";
+  card.style.display=show?"block":"none";
+  if(show)probeApi();
+}
 async function startMic(){
+  $("#browserMicBox").style.display="block";
   if(mic){mic.stop();return}
-  $("#micCard").style.display="block";
   try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:true});
     const ctx=new (window.AudioContext||window.webkitAudioContext)();const src=ctx.createMediaStreamSource(stream);const an=ctx.createAnalyser();an.fftSize=1024;src.connect(an);
@@ -626,8 +739,8 @@ async function startMic(){
       $("#micFeat").textContent=f?`silence ${f.sil.toFixed(2)}s · energy fall ${f.fall.toFixed(2)} · trailing filler ${f.filler} · ~${f.words} words`:"";
       raf=requestAnimationFrame(loop)};
     loop();
-    mic={stop(){cancelAnimationFrame(raf);stream.getTracks().forEach(t=>t.stop());ctx.close();if(rec)try{rec.onend=null;rec.stop()}catch(_){}mic=null;$("#micBtn").textContent="🎙 Use my microphone"}};
-    $("#micBtn").textContent="■ Stop microphone";
+    mic={stop(){cancelAnimationFrame(raf);stream.getTracks().forEach(t=>t.stop());ctx.close();if(rec)try{rec.onend=null;rec.stop()}catch(_){}mic=null;$("#liveMicBtn").textContent="🎙 Instant browser meter"}};
+    $("#liveMicBtn").textContent="■ Stop browser meter";
   }catch(e){$("#micState").textContent="Microphone unavailable: "+e.message}
 }
 
@@ -638,10 +751,12 @@ function boot(){
   ["#cCut","#cSec","#cBc","#pSl"].forEach(s=>$(s).addEventListener("input",renderAll));
   ["#callMin","#zSel","#nClin"].forEach(s=>$(s).addEventListener("input",()=>{updatePeak();runLP()}));
   ["#lpD","#lpL","#lpG","#lpU"].forEach(s=>$(s).addEventListener("change",runLP));
-  $("#lpRun").onclick=runLP;$("#micBtn").onclick=startMic;
+  $("#lpRun").onclick=runLP;$("#micBtn").onclick=toggleMicPanel;$("#liveMicBtn").onclick=startMic;$("#recApiBtn").onclick=toggleApiRecord;
+  $("#uploadAudio").onchange=e=>{const f=e.target.files[0];if(f)sendToOnaApi(f,f.name)};
+  $("#apiUrl").onchange=probeApi;
   renderAll();initDemo();
 }
-function renderAll(){renderDecide();renderTiers();runLP();if(CLIPS.length&&!play)drawClip(curClip(),0)}
+function renderAll(){renderDecide();renderTiers();runLP();if(CLIPS.length&&!play)drawClip(curClip(),curT)}
 if(document.readyState==="loading")addEventListener("DOMContentLoaded",boot);else boot();
 addEventListener("load",runLP);
 </script>
