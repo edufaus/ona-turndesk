@@ -1,0 +1,7 @@
+.venv*/
+__pycache__/
+*.pt
+*.safetensors
+.DS_Store
+.env*
+build/

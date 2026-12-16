@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ona TurnDesk</title>
+<meta name="description" content="Predict when a caller is done talking, then decide when a voice agent should speak.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0c0f; --bg2:#111318; --card:#15181f; --line:#242833; --ink:#eef0f4; --ink2:#a7adbb; --ink3:#6c7383;
+  --acc:#7cf2c3; --acc2:#5aa9ff; --warn:#ffb454; --bad:#ff6b6b; --good:#7cf2c3;
+  --c1:#7cf2c3; --c2:#5aa9ff; --c3:#c49bff; --c4:#ffb454; --c5:#ff7a9a;
+  --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--acc2)}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+header{position:sticky;top:0;z-index:20;background:rgba(11,12,15,.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.bar{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:18px;padding:12px 16px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.02em;font-size:17px}
+.logo i{width:22px;height:22px;border-radius:7px;background:conic-gradient(from 200deg,var(--acc),var(--acc2),var(--c3),var(--acc));display:inline-block}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{color:var(--ink2);text-decoration:none;padding:7px 11px;border-radius:9px;font-weight:500;font-size:14px}
+nav a:hover{color:var(--ink);background:var(--bg2)}
+nav a.on{color:var(--bg);background:var(--acc)}
+main{max-width:1180px;margin:0 auto;padding:28px 16px 80px}
+section{display:none}
+section.on{display:block;animation:in .35s ease}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h1{font-size:clamp(32px,5.4vw,58px);line-height:1.04;letter-spacing:-.035em;margin:10px 0 16px;font-weight:800}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:26px;letter-spacing:-.02em;margin:0 0 6px}
+h3{font-size:16px;margin:0 0 8px}
+p.lead{font-size:18px;color:var(--ink2);max-width:760px}
+.sub{color:var(--ink2);margin:0 0 18px;max-width:820px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:860px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.stat b{display:block;font-size:30px;letter-spacing:-.02em;font-weight:800}
+.stat span{color:var(--ink2);font-size:13px}
+.tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--ink2)}
+.tag.real{color:var(--good);border-color:rgba(124,242,195,.35)}
+.tag.sim{color:var(--warn);border-color:rgba(255,180,84,.4)}
+.tag.ai{color:var(--c3);border-color:rgba(196,155,255,.4)}
+.btn{appearance:none;border:1px solid var(--line);background:var(--bg2);color:var(--ink);padding:9px 14px;border-radius:10px;font:600 14px Inter;cursor:pointer}
+.btn:hover{border-color:var(--ink3)}
+.btn.pri{background:var(--acc);color:#06110c;border-color:var(--acc)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--ink2)}
+input[type=number],select{background:var(--bg2);border:1px solid var(--line);color:var(--ink);padding:8px 10px;border-radius:9px;font:14px Inter;width:100%}
+input[type=range]{width:100%;accent-color:var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--ink2);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+td.best{color:var(--acc);font-weight:700}
+.pipe{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:10px;align-items:stretch}
+.pipe .arrow{align-self:center;color:var(--ink3);font-size:22px}
+@media(max-width:860px){.pipe{grid-template-columns:1fr}.pipe .arrow{transform:rotate(90deg);justify-self:center}}
+.step{border-radius:var(--r);padding:18px;border:1px solid var(--line);background:linear-gradient(180deg,#171b23,#12151b)}
+.step .n{font:600 12px "JetBrains Mono";color:var(--acc)}
+.chart{width:100%;height:auto;display:block}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.note{font-size:13px;color:var(--ink3)}
+.callout{border-left:3px solid var(--acc);padding:10px 14px;background:var(--bg2);border-radius:0 10px 10px 0;color:var(--ink2);margin:12px 0}
+.callout.w{border-color:var(--warn)}
+.kpi{font:700 22px "JetBrains Mono"}
+.pill{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border-radius:999px;background:var(--bg2);border:1px solid var(--line);font-size:13px}
+.dot{width:8px;height:8px;border-radius:50%}
+#tl{position:relative}
+.trans{font-size:14px;min-height:64px;margin-top:10px;color:var(--ink2)}
+.trans .c{color:var(--ink)}
+.trans .a{color:var(--acc2)}
+.gauge{height:12px;background:var(--bg2);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.gauge>div{height:100%;width:0;background:linear-gradient(90deg,var(--acc2),var(--acc));transition:width .08s linear}
+.log{font:12.5px/1.6 "JetBrains Mono";max-height:220px;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.log .ok{color:var(--good)} .log .bad{color:var(--bad)} .log .mid{color:var(--warn)}
+footer{border-top:1px solid var(--line);color:var(--ink3);font-size:13px;padding:22px 16px;text-align:center}
+.hero{display:grid;grid-template-columns:1.25fr .9fr;gap:26px;align-items:center}
+@media(max-width:860px){.hero{grid-template-columns:1fr}}
+.scr{overflow-x:auto}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="logo"><i></i>Ona TurnDesk</div>
+  <nav id="nav">
+    <a href="#home" data-s="home">Overview</a>
+    <a href="#demo" data-s="demo">1 · Live demo</a>
+    <a href="#predict" data-s="predict">2 · Predict</a>
+    <a href="#decide" data-s="decide">3 · Decide</a>
+    <a href="#deploy" data-s="deploy">4 · Deploy (LP)</a>
+    <a href="#data" data-s="data">Data &amp; limits</a>
+  </nav>
+</div></header>
+
+<main>
+<!-- ======================================================= HOME -->
+<section id="home">
+  <div class="hero">
+    <div>
+      <span class="tag ai">Voice AI · turn-taking</span>
+      <h1>Your voice agent keeps <em>cutting people off.</em> We tell it when to talk.</h1>
+      <p class="lead">Ona TurnDesk predicts, every 40 ms, how likely it is that the caller has finished their turn. Then it picks the response policy with the lowest expected cost for your business, and sizes the fleet that runs it at the lowest price that still meets your service level.</p>
+      <div class="row" style="margin-top:18px">
+        <a class="btn pri" href="#demo">Try the live demo →</a>
+        <a class="btn" href="#decide">See the decision model</a>
+      </div>
+    </div>
+    <div class="card">
+      <div class="note" style="margin-bottom:8px">Official LiveKit eot-bench, English, 71,654 pause probes <span class="tag real">real</span></div>
+      <svg id="heroChart" class="chart" viewBox="0 0 420 260"></svg>
+      <div class="note">Response latency at a 5% cutoff budget. Lower is better.</div>
+    </div>
+  </div>
+
+  <div class="grid g4" style="margin-top:26px" id="homeStats"></div>
+
+  <h2 style="margin-top:38px">How it works: predict, then decide</h2>
+  <p class="sub">The same two-stage framework from TO 301, applied to something every voice-AI company struggles with today.</p>
+  <div class="pipe">
+    <div class="step"><div class="n">STAGE 1 · PREDICT</div><h3>P(turn is over)</h3><p class="note">Ona reads the call audio and outputs a probability 25 times a second. A seasonal regression also forecasts call volume by hour.</p><a href="#predict">Modules 5–6 →</a></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="n">STAGE 2 · DECIDE</div><h3>Respond, wait, or "mm-hm"?</h3><p class="note">A payoff table under uncertainty (EMV, maximax, maximin, minimax regret) sets the confidence threshold and picks the cheapest operating point on Ona's real trade-off curve.</p><a href="#decide">Module 3 →</a></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="n">STAGE 3 · OPTIMIZE</div><h3>Which model on which hardware?</h3><p class="note">An integer program assigns forecast peak traffic to model tiers to minimize cost, subject to GPU capacity, CPU capacity and a latency SLA.</p><a href="#deploy">Module 1 →</a></div>
+  </div>
+
+  <div class="grid g2" style="margin-top:26px">
+    <div class="card"><h3>The problem</h3><p class="note" style="font-size:14px">Most voice agents decide that you are done talking with a fixed silence timer, usually 500–800 ms. People pause in the middle of sentences ("I need to move it to… um… Thursday"), so a short timer cuts them off. A long timer leaves dead air after every answer. Both make callers hang up. Clinics, banks and restaurants all now put AI on the phone, and this is the most common complaint about those agents.</p></div>
+    <div class="card"><h3>Why Ona is different</h3><p class="note" style="font-size:14px">Ona never saw a single human turn label. It learns to <b>predict how loud each speaker will be next</b>, then reads turn-ends off that forecast. On the official LiveKit benchmark it answers in <b>734 ms</b> at a 5% cutoff rate, against 788 ms for LiveKit's own supervised detector, and it works zero-shot in Spanish (0.980 AUC). The model is mine, built before this class. This project adds the business decision layer on top.</p></div>
+  </div>
+</section>
+
+<!-- ======================================================= DEMO -->
+<section id="demo">
+  <h2>1 · Live demo: watch the agent decide when to talk</h2>
+  <p class="sub">Press play. The top line is the model's probability that the caller is done. Each time the caller pauses, two agents decide in parallel: a <b>naive 700 ms silence timer</b>, and <b>TurnDesk</b>, which responds when the probability crosses the threshold set on the Decide page.</p>
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div class="row">
+        <select id="clipSel" style="width:auto"></select>
+        <button class="btn pri" id="playBtn">▶ Play</button>
+        <button class="btn" id="micBtn">🎙 Use my microphone</button>
+      </div>
+      <div class="row">
+        <span class="pill">threshold τ = <b class="mono" id="tauLbl">0.70</b></span>
+        <span id="srcTag" class="tag"></span>
+      </div>
+    </div>
+    <svg id="tl" class="chart" viewBox="0 0 1000 250" style="margin-top:14px"></svg>
+    <div class="legend"><span><i style="background:var(--acc)"></i>P(turn over)</span><span><i style="background:rgba(255,180,84,.55)"></i>caller hesitation (hold)</span><span><i style="background:rgba(124,242,195,.35)"></i>true end of turn</span><span><i style="background:var(--bad)"></i>agent would cut in</span><span><i style="background:var(--acc2)"></i>agent responds</span></div>
+    <div class="trans" id="trans"></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Naive 700 ms timer</h3><div class="row"><div><div class="kpi" id="nCut">0</div><div class="note">callers cut off</div></div><div style="margin-left:30px"><div class="kpi" id="nLat">–</div><div class="note">avg response delay</div></div></div></div>
+    <div class="card"><h3>TurnDesk (τ from Decide page)</h3><div class="row"><div><div class="kpi" id="oCut">0</div><div class="note">callers cut off</div></div><div style="margin-left:30px"><div class="kpi" id="oLat">–</div><div class="note">avg response delay</div></div></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Event log</h3><div class="log" id="log"></div></div>
+  <div class="card" id="micCard" style="margin-top:14px;display:none">
+    <h3>Microphone mode <span class="tag sim">in-browser model</span></h3>
+    <p class="note">Talk, then pause. A lightweight logistic model runs in your browser. It uses silence length, the energy fall at the end of your phrase, trailing fillers ("um", "and", "so", when your browser supports speech recognition) and phrase length. Audio never leaves your device. This is a stand-in: the full Ona model needs a GPU.</p>
+    <div class="gauge"><div id="micG"></div></div>
+    <div class="row" style="justify-content:space-between;margin-top:8px"><span class="mono" id="micP">P = 0.00</span><span id="micState" class="pill">listening…</span></div>
+    <div class="note mono" id="micFeat" style="margin-top:6px"></div>
+  </div>
+</section>
+
+<!-- ======================================================= PREDICT -->
+<section id="predict">
+  <h2>2 · Predict</h2>
+  <p class="sub">Two predictions feed the decisions: <b>(a)</b> the turn-end probability from Ona, and <b>(b)</b> a forecast of how many calls arrive each hour, which sets how much hardware we need.</p>
+  <div class="grid g2">
+    <div class="card">
+      <h3>(a) Ona's accuracy/latency trade-off <span class="tag real">real benchmark data</span></h3>
+      <p class="note">Each point is one threshold setting on the official LiveKit eot-bench (3,902 pause spans: 2,158 holds, 1,744 true ends). The x-axis is the % of mid-sentence pauses where the agent would cut in; the y-axis is the mean delay before it answers. Every model trades one off against the other, and the Decide page picks where to sit.</p>
+      <svg id="paretoChart" class="chart" viewBox="0 0 520 330"></svg>
+      <div class="legend" id="paretoLeg"></div>
+    </div>
+    <div class="card">
+      <h3>(b) Hourly call-volume forecast <span class="tag sim">simulated data</span></h3>
+      <p class="note">Multiple regression with 23 hour-of-day dummies, a separate 24-hour weekend profile (hour × weekend interaction), 6 day-of-week dummies and a linear trend (the seasonal-regression method from Modules 5–6), fit on weeks 1–7 and tested on week 8.</p>
+      <svg id="fcChart" class="chart" viewBox="0 0 520 300"></svg>
+      <div class="legend"><span><i style="background:var(--ink3)"></i>actual (test week)</span><span><i style="background:var(--acc)"></i>forecast</span></div>
+      <div class="grid g3" style="margin-top:10px" id="fcStats"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>Peak concurrency, from the forecast</h3>
+    <div class="grid g4">
+      <label class="f">Clinics on the platform (each like the simulated one)<input type="number" id="nClin" value="60" min="1" step="1"></label>
+      <label class="f">Average call length (minutes)<input type="number" id="callMin" value="4" min="1" max="20" step="0.5"></label>
+      <label class="f">Safety stock (z for service level)<select id="zSel"><option value="1.28">90% (z = 1.28)</option><option value="1.645" selected>95% (z = 1.645)</option><option value="2.33">99% (z = 2.33)</option></select></label>
+      <div><div class="note">Concurrent calls to provision at the forecast peak hour (Little's law + safety stock on the forecast error)</div><div class="kpi" id="peakConc">–</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= DECIDE -->
+<section id="decide">
+  <h2>3 · Decide</h2>
+  <p class="sub">When the caller goes quiet, the agent faces a decision under uncertainty: the turn is over (probability <i>p</i>) or the caller is only pausing (1 − <i>p</i>). Set your business's costs, and the page computes the best action and the threshold it implies.</p>
+  <div class="grid g2">
+    <div class="card">
+      <h3>Your costs <span class="tag">editable assumptions</span></h3>
+      <div class="grid g2">
+        <label class="f">Cost of cutting a caller off ($)<input type="number" id="cCut" value="2.00" step="0.25" min="0"></label>
+        <label class="f">Cost per second of dead air ($)<input type="number" id="cSec" value="0.60" step="0.05" min="0"></label>
+        <label class="f">Cost of an unneeded "mm-hm" ($)<input type="number" id="cBc" value="0.15" step="0.05" min="0"></label>
+        <label class="f">Preset<select id="preset"><option value="clinic">Clinic scheduling (cutting off is costly)</option><option value="drive">Drive-thru ordering (speed matters)</option><option value="sales">Outbound sales (balanced)</option></select></label>
+      </div>
+      <label class="f" style="margin-top:12px">Ona's P(turn over) at this pause: <b class="mono" id="pLbl">0.60</b><input type="range" id="pSl" min="0" max="1" step="0.01" value="0.6"></label>
+    </div>
+    <div class="card">
+      <h3>Payoff table (cost, lower is better)</h3>
+      <div class="scr"><table id="payoff"></table></div>
+      <div class="callout" id="decOut"></div>
+    </div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card">
+      <h3>Expected cost vs. probability</h3>
+      <p class="note">EMV of each action as <i>p</i> varies. The point where "Respond now" becomes cheapest is the <b>threshold τ</b> the live demo uses.</p>
+      <svg id="emvChart" class="chart" viewBox="0 0 520 280"></svg>
+      <div class="legend"><span><i style="background:var(--acc2)"></i>Respond now</span><span><i style="background:var(--c3)"></i>Wait 600 ms</span><span><i style="background:var(--warn)"></i>Back-channel "mm-hm"</span></div>
+    </div>
+    <div class="card">
+      <h3>Best operating point on the real curve <span class="tag real">real data</span></h3>
+      <p class="note">For every threshold Ona was benchmarked at: expected cost per 1,000 pauses = P(hold)·cutoff%·cost of cutting off + P(end)·latency·cost per second of dead air, using the benchmark's mix (55% holds). The minimum is the operating point to deploy.</p>
+      <svg id="costChart" class="chart" viewBox="0 0 520 280"></svg>
+      <div class="scr"><table id="opTable"></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= DEPLOY -->
+<section id="deploy">
+  <h2>4 · Deploy: integer program for the model fleet</h2>
+  <p class="sub">Peak concurrent calls come from the forecast on the Predict page. Each model's latency comes from its real trade-off curve at the cutoff rate chosen on the Decide page. The program chooses how many concurrent call streams each model serves.</p>
+  <div class="grid g2">
+    <div class="card">
+      <h3>Formulation</h3>
+      <div class="mono note" style="font-size:12.5px;line-height:1.8">
+        min Σ<sub>k</sub> c<sub>k</sub> x<sub>k</sub> &nbsp;&nbsp;(hourly cost)<br>
+        s.t. Σ<sub>k</sub> x<sub>k</sub> = D &nbsp;&nbsp;(serve all peak streams)<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;Σ<sub>k</sub> g<sub>k</sub> x<sub>k</sub> ≤ G &nbsp;&nbsp;(GPU capacity)<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;Σ<sub>k</sub> u<sub>k</sub> x<sub>k</sub> ≤ U &nbsp;&nbsp;(CPU cores)<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;Σ<sub>k</sub> L<sub>k</sub> x<sub>k</sub> ≤ L<sub>max</sub>·D &nbsp;&nbsp;(average latency SLA)<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;x<sub>k</sub> ∈ ℤ<sub>≥0</sub>
+      </div>
+      <div class="grid g2" style="margin-top:12px">
+        <label class="f">Peak streams D<input type="number" id="lpD" value="0" min="1"></label>
+        <label class="f">Latency SLA L<sub>max</sub> (ms)<input type="number" id="lpL" value="600" step="10"></label>
+        <label class="f">GPUs available G<input type="number" id="lpG" value="3" min="0" step="1"></label>
+        <label class="f">CPU cores available U<input type="number" id="lpU" value="64" min="0" step="1"></label>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn pri" id="lpRun">Solve</button><span class="note" id="lpCut"></span></div>
+    </div>
+    <div class="card">
+      <h3>Optimal plan</h3>
+      <div class="scr"><table id="lpTable"></table></div>
+      <div class="callout" id="lpOut"></div>
+      <h3 style="margin-top:14px">Sensitivity: what is one more GPU worth?</h3>
+      <div class="note" id="lpSens"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>Tier parameters <span class="tag">editable assumptions</span></h3>
+    <p class="note">Latency L<sub>k</sub> is read off each model's real benchmark curve. Cost c<sub>k</sub> (per concurrent stream-hour) and hardware share are planning assumptions based on typical cloud GPU (~$1.80/hr) and CPU-core (~$0.04/hr) prices.</p>
+    <div class="scr"><table id="tierTable"></table></div>
+  </div>
+</section>
+
+<!-- ======================================================= DATA -->
+<section id="data">
+  <h2>Data, methods &amp; honest limits</h2>
+  <div class="grid g2">
+    <div class="card">
+      <h3>What is real</h3>
+      <ul class="note" style="font-size:14px">
+        <li><b>Ona models.</b> My own self-supervised turn-taking models, trained in Nov 2026 on open conversational speech. No human turn labels.</li>
+        <li><b>Benchmark curves.</b> Official LiveKit <span class="mono">eot-bench</span> harness, unmodified, pinned commit <span class="mono">ae834af9</span>. 71,654 English pause probes. Every point on the Predict and Decide charts comes from those runs.</li>
+        <li><b>Demo traces.</b> When the clip picker says "Ona-36M", the probability line is the real model's output on that audio, computed offline on my machine and replayed here, so the site needs no GPU server.</li>
+        <li><b>All math runs in your browser:</b> the regression fit, the EMV tables and the integer program (branch-and-bound via javascript-lp-solver).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>What is simulated or assumed</h3>
+      <ul class="note" style="font-size:14px">
+        <li><span class="tag sim">sim</span> Hourly call volume (8 weeks) for a hypothetical clinic line. Real equivalents: the phone system's call-detail records (Twilio, Five9 and RingCentral all export them).</li>
+        <li><span class="tag sim">sim</span> 3,000 labeled pauses that fit the microphone-mode logistic model. Real equivalent: label pauses in recorded calls with consent, or use public sets such as Switchboard and Fisher (licensed through the LDC).</li>
+        <li><span class="tag">assumed</span> Dollar costs of cutting someone off or leaving dead air, and hardware prices. Real equivalent: A/B tests that measure hang-up and complaint rates, plus cloud price sheets.</li>
+        <li><span class="tag">missing</span> No live telephony integration. The full Ona model is not served online; it needs a GPU, and the site deliberately avoids depending on a server that could go down during grading.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>Data you can download</h3>
+    <div class="row"><a class="btn" href="data/call_volume_simulated.csv" download>call_volume_simulated.csv</a><a class="btn" href="data/pauses_simulated.csv" download>pauses_simulated.csv</a><a class="btn" href="data/data.js" download>data.js (benchmark curves)</a></div>
+  </div>
+</section>
+</main>
+<footer>Ona TurnDesk · TO 301 optional AI project · Eduard Faus Gil · Built with AI coding tools; the models, data sources and limits are disclosed on the Data page.</footer>
+
+<script src="data/data.js"></script>
+<script src="data/traces.js" onerror="window.ONA_TRACES=window.ONA_TRACES||null"></script>
+<script src="https://cdn.jsdelivr.net/npm/javascript-lp-solver@0.4.24/prod/solver.js"></script>
+<script>
+"use strict";
+const D = window.ONA_DATA;
+const $ = s => document.querySelector(s);
+const COLORS = ["var(--c1)","var(--c2)","var(--c3)","var(--c4)","var(--c5)"];
+const HEX = ["#7cf2c3","#5aa9ff","#c49bff","#ffb454","#ff7a9a"];
+const fmt = (x,d=0)=> Number(x).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+const svgNS="http://www.w3.org/2000/svg";
+function el(tag,attrs={},parent){const e=document.createElementNS(svgNS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
+function txt(parent,x,y,s,attrs={}){const t=el("text",Object.assign({x,y,fill:"#8a91a1","font-size":11,"font-family":"Inter"},attrs),parent);t.textContent=s;return t}
+
+/* ---------------- shared state ---------------- */
+const S = { tau: 0.70, cutChoice: 5, peak: 30 };
+
+/* ---------------- router ---------------- */
+function route(){
+  const id=(location.hash||"#home").slice(1);
+  document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===id));
+  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.s===id));
+  if(!document.querySelector("section.on")){$("#home").classList.add("on")}
+  window.scrollTo(0,0);
+}
+addEventListener("hashchange",route);
+
+/* ---------------- generic chart helpers ---------------- */
+function axes(svg,W,H,m,xr,yr,xl,yl,xt,yt){
+  const X=v=>m.l+(v-xr[0])/(xr[1]-xr[0])*(W-m.l-m.r);
+  const Y=v=>H-m.b-(v-yr[0])/(yr[1]-yr[0])*(H-m.t-m.b);
+  for(const t of yt){el("line",{x1:m.l,x2:W-m.r,y1:Y(t),y2:Y(t),stroke:"#232733"},svg);txt(svg,m.l-6,Y(t)+4,yl(t),{"text-anchor":"end"})}
+  for(const t of xt){txt(svg,X(t),H-m.b+16,xl(t),{"text-anchor":"middle"})}
+  return {X,Y};
+}
+function interpLatency(curve,cut){ // pareto: [cut%, latency], ascending cut
+  const p=curve.pareto;
+  if(cut<=p[0][0])return p[0][1];
+  for(let i=1;i<p.length;i++){if(p[i][0]>=cut){const a=p[i-1],b=p[i];const t=(cut-a[0])/(b[0]-a[0]||1);return a[1]+t*(b[1]-a[1])}}
+  return p[p.length-1][1];
+}
+
+/* ---------------- HOME ---------------- */
+function drawHero(){
+  const svg=$("#heroChart");svg.innerHTML="";
+  const rows=[["Ona-Large ensemble",734,true],["Ona-Large pinned",737,true],["LiveKit Turn Detector v1.1",788,false],["Ona-AudioOnly",807,true],["p99lab turn-1",912,false],["SmartTurn / Deepgram Flux",1366,false],["VAP / GPT Realtime 2",1709,false]];
+  const max=2150;rows.forEach((r,i)=>{const y=10+i*35;const w=r[1]/max*250;
+    txt(svg,0,y+15,r[0],{fill:r[2]?"#eef0f4":"#8a91a1","font-size":12,"font-weight":r[2]?600:400});
+    el("rect",{x:160,y:y+3,width:w,height:18,rx:5,fill:r[2]?"#7cf2c3":"#2b303c"},svg);
+    txt(svg,166+w,y+16,r[1]+" ms",{fill:r[2]?"#7cf2c3":"#8a91a1","font-size":12,"font-family":"JetBrains Mono"});});
+}
+function homeStats(){
+  const st=[["734 ms","response latency at a 5% cutoff (LiveKit EN, #1)"],["0.9916","ROC AUC, English, 3,902 spans"],["0.980","zero-shot Spanish AUC (no Spanish training)"],["0","human turn labels used in training"]];
+  $("#homeStats").innerHTML=st.map(s=>`<div class="card stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
+}
+
+/* ---------------- PREDICT: pareto ---------------- */
+function drawPareto(){
+  const svg=$("#paretoChart");svg.innerHTML="";const W=520,H=330,m={l:52,r:12,t:12,b:36};
+  const {X,Y}=axes(svg,W,H,m,[0,16],[0,2600],v=>v+"%",v=>v+" ms",[0,2,4,6,8,10,12,14,16],[0,500,1000,1500,2000,2500]);
+  txt(svg,W/2,H-4,"cutoff rate (% of mid-sentence pauses where the agent cuts in)",{"text-anchor":"middle"});
+  D.curves.forEach((c,i)=>{const pts=c.pareto.filter(p=>p[0]<=16&&p[1]<=2600).map(p=>X(p[0])+","+Y(p[1])).join(" ");
+    el("polyline",{points:pts,fill:"none",stroke:HEX[i],"stroke-width":2.2},svg);});
+  D.references.forEach(r=>{[[5,r.at5],[10,r.at10]].forEach(([c,l])=>{if(l&&l<=2600){el("circle",{cx:X(c),cy:Y(l),r:4,fill:"none",stroke:"#eef0f4","stroke-width":1.4},svg)}})});
+  $("#paretoLeg").innerHTML=D.curves.map((c,i)=>`<span><i style="background:${HEX[i]}"></i>${c.name} (AUC ${c.auc})</span>`).join("")+`<span><i style="background:none;border:1.4px solid #eef0f4;border-radius:50%"></i>published competitors at 5% and 10%</span>`;
+}
+
+/* ---------------- PREDICT: forecast regression ---------------- */
+function solveLS(X,y){ // normal equations with ridge epsilon
+  const k=X[0].length;const A=Array.from({length:k},()=>new Float64Array(k));const b=new Float64Array(k);
+  for(let r=0;r<X.length;r++){const x=X[r];for(let i=0;i<k;i++){if(!x[i])continue;b[i]+=x[i]*y[r];for(let j=0;j<k;j++)A[i][j]+=x[i]*x[j]}}
+  for(let i=0;i<k;i++)A[i][i]+=1e-6;
+  for(let i=0;i<k;i++){let p=i;for(let r=i+1;r<k;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;[A[i],A[p]]=[A[p],A[i]];[b[i],b[p]]=[b[p],b[i]];
+    for(let r=0;r<k;r++){if(r===i)continue;const f=A[r][i]/A[i][i];if(!f)continue;for(let j=i;j<k;j++)A[r][j]-=f*A[i][j];b[r]-=f*b[i]}}
+  return Array.from(b,(v,i)=>v/A[i][i]);
+}
+function feat(day,dow,h){const we=dow>=5?1:0;const x=[1];for(let i=1;i<24;i++)x.push(h===i?1:0);for(let i=0;i<24;i++)x.push(we&&h===i?1:0);for(let i=1;i<7;i++)x.push(dow===i?1:0);x.push(day);return x}
+let FC=null;
+function fitForecast(){
+  const tr=D.volume.filter(r=>r[0]<49),te=D.volume.filter(r=>r[0]>=49);
+  const beta=solveLS(tr.map(r=>feat(r[0],r[1],r[2])),tr.map(r=>r[3]));
+  const pred=r=>Math.max(0,feat(r[0],r[1],r[2]).reduce((s,v,i)=>s+v*beta[i],0));
+  const res=tr.map(r=>r[3]-pred(r));const se=Math.sqrt(res.reduce((s,v)=>s+v*v,0)/(res.length-beta.length));
+  const yhat=te.map(pred);let mae=0,mapeN=0,mape=0,ssr=0,sst=0;const my=te.reduce((s,r)=>s+r[3],0)/te.length;
+  te.forEach((r,i)=>{const e=r[3]-yhat[i];mae+=Math.abs(e);ssr+=e*e;sst+=(r[3]-my)**2;if(r[3]>=10){mape+=Math.abs(e)/r[3];mapeN++}});
+  // next week forecast (days 56..62)
+  const next=[];for(let d=56;d<63;d++)for(let h=0;h<24;h++)next.push(pred([d,d%7,h]));
+  FC={beta,te,yhat,se,mae:mae/te.length,mape:mape/mapeN*100,r2:1-ssr/sst,nextPeak:Math.max(...next)};
+}
+function drawForecast(){
+  const svg=$("#fcChart");svg.innerHTML="";const W=520,H=300,m={l:40,r:10,t:10,b:30};
+  const n=FC.te.length;const ymax=Math.ceil(Math.max(...FC.te.map(r=>r[3]),...FC.yhat)/20)*20;
+  const {X,Y}=axes(svg,W,H,m,[0,n],[0,ymax],v=>["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][Math.floor(v/24)]||"",v=>v,[12,36,60,84,108,132,156],[0,ymax/2,ymax]);
+  el("polyline",{points:FC.te.map((r,i)=>X(i)+","+Y(r[3])).join(" "),fill:"none",stroke:"#6c7383","stroke-width":1.3},svg);
+  el("polyline",{points:FC.yhat.map((v,i)=>X(i)+","+Y(v)).join(" "),fill:"none",stroke:"#7cf2c3","stroke-width":2},svg);
+  $("#fcStats").innerHTML=[["R² (test)",FC.r2.toFixed(3)],["MAE",FC.mae.toFixed(1)+" calls/hr"],["MAPE (hours ≥10 calls)",FC.mape.toFixed(1)+"%"]].map(s=>`<div><div class="note">${s[0]}</div><div class="kpi">${s[1]}</div></div>`).join("");
+  updatePeak();
+}
+function updatePeak(){
+  const mins=+$("#callMin").value||4,z=+$("#zSel").value,nc=Math.max(1,+$("#nClin").value||1);
+  const peakCalls=nc*FC.nextPeak+z*FC.se*Math.sqrt(nc);
+  S.peak=Math.ceil(peakCalls*mins/60);
+  $("#peakConc").textContent=S.peak+" streams";
+  $("#peakConc").title=`${nc} clinics × forecast peak ${FC.nextPeak.toFixed(1)} calls/hr + ${z}×${FC.se.toFixed(1)}×√${nc} → ${peakCalls.toFixed(0)} calls/hr × ${mins}/60 h`;
+  $("#lpD").value=S.peak;
+}
+
+/* ---------------- DECIDE ---------------- */
+const PRESETS={clinic:[2.00,0.60,0.15],drive:[0.60,1.20,0.10],sales:[1.20,0.80,0.20]};
+const ACTS=["Respond now","Wait 600 ms","Back-channel \"mm-hm\""];
+function payoffs(){
+  const cc=+$("#cCut").value,cs=+$("#cSec").value,cb=+$("#cBc").value;
+  // rows: action; cols: [state END, state HOLD]
+  return [
+    [0.2*cs, cc],                    // respond now: 200ms processing; cuts off if hold
+    [0.8*cs, 0.15*cc + 0],           // wait 600ms: extra delay if end; caller usually resumes (15% still overlapped)
+    [1.4*cs + 0.5*cb, cb],           // back-channel: caller has to prompt again if end; small annoyance if hold
+  ];
+}
+function emv(P,p){return P.map(r=>p*r[0]+(1-p)*r[1])}
+function tauFrom(P){ // smallest p where respond-now is cheapest
+  for(let p=0;p<=1.0001;p+=0.005){const e=emv(P,p);if(e[0]<=Math.min(e[1],e[2])+1e-12)return Math.min(1,p)}return 1}
+function renderDecide(){
+  const P=payoffs(),p=+$("#pSl").value;$("#pLbl").textContent=p.toFixed(2);
+  const e=emv(P,p);
+  const maxCost=P.map(r=>Math.max(...r)),minCost=P.map(r=>Math.min(...r));
+  const colMin=[Math.min(...P.map(r=>r[0])),Math.min(...P.map(r=>r[1]))];
+  const regret=P.map(r=>Math.max(r[0]-colMin[0],r[1]-colMin[1]));
+  const argmin=a=>a.indexOf(Math.min(...a));
+  const bE=argmin(e),bMaxi=argmin(maxCost),bMini=argmin(minCost),bReg=argmin(regret);
+  let h=`<tr><th>Action</th><th>Turn over (p=${p.toFixed(2)})</th><th>Still talking (${(1-p).toFixed(2)})</th><th>EMV</th><th>Worst</th><th>Best</th><th>Max regret</th></tr>`;
+  P.forEach((r,i)=>{h+=`<tr><td>${ACTS[i]}</td><td>$${r[0].toFixed(2)}</td><td>$${r[1].toFixed(2)}</td><td class="${i===bE?"best":""}">$${e[i].toFixed(3)}</td><td class="${i===bMaxi?"best":""}">$${maxCost[i].toFixed(2)}</td><td class="${i===bMini?"best":""}">$${minCost[i].toFixed(2)}</td><td class="${i===bReg?"best":""}">$${regret[i].toFixed(2)}</td></tr>`});
+  $("#payoff").innerHTML=h;
+  S.tau=tauFrom(P);$("#tauLbl").textContent=S.tau.toFixed(2);
+  $("#decOut").innerHTML=`<b>EMV decision:</b> ${ACTS[bE]} (expected cost $${e[bE].toFixed(3)}).<br>Pessimist (minimax cost, i.e. maximin payoff): ${ACTS[bMaxi]}. Optimist (maximax): ${ACTS[bMini]}. Minimax regret: ${ACTS[bReg]}.<br><b>Threshold τ = ${S.tau.toFixed(2)}</b>: respond as soon as Ona's P(turn over) ≥ ${S.tau.toFixed(2)}. The live demo uses this.`;
+  drawEMV(P);drawCost();
+}
+function drawEMV(P){
+  const svg=$("#emvChart");svg.innerHTML="";const W=520,H=280,m={l:48,r:10,t:10,b:32};
+  const ys=[];for(let p=0;p<=1;p+=0.02)ys.push(...emv(P,p));const ymax=Math.max(...ys)*1.08||1;
+  const {X,Y}=axes(svg,W,H,m,[0,1],[0,ymax],v=>v.toFixed(1),v=>"$"+v.toFixed(2),[0,.2,.4,.6,.8,1],[0,ymax/2,ymax]);
+  const col=["#5aa9ff","#c49bff","#ffb454"];
+  for(let a=0;a<3;a++){const pts=[];for(let p=0;p<=1.0001;p+=0.02)pts.push(X(p)+","+Y(emv(P,p)[a]));el("polyline",{points:pts.join(" "),fill:"none",stroke:col[a],"stroke-width":2.2},svg)}
+  el("line",{x1:X(S.tau),x2:X(S.tau),y1:m.t,y2:H-m.b,stroke:"#7cf2c3","stroke-dasharray":"4 4"},svg);
+  txt(svg,X(S.tau)+5,m.t+12,"τ = "+S.tau.toFixed(2),{fill:"#7cf2c3","font-weight":600});
+  const p=+$("#pSl").value;el("line",{x1:X(p),x2:X(p),y1:m.t,y2:H-m.b,stroke:"#eef0f4","stroke-opacity":.35},svg);
+  txt(svg,W/2,H-4,"P(turn over) from Ona",{"text-anchor":"middle"});
+}
+function opCosts(c){
+  const cc=+$("#cCut").value,cs=+$("#cSec").value;const ph=c.n_hold/(c.n_hold+c.n_eot);
+  return c.pareto.map(([cut,lat])=>({cut,lat,cost:1000*(ph*cut/100*cc+(1-ph)*lat/1000*cs)}));
+}
+function drawCost(){
+  const svg=$("#costChart");svg.innerHTML="";const W=520,H=280,m={l:56,r:10,t:10,b:32};
+  const all=D.curves.map(opCosts);const ymax=Math.min(Math.max(...all.flat().map(o=>o.cost)),Math.min(...all.flat().map(o=>o.cost))*3);
+  const {X,Y}=axes(svg,W,H,m,[0,16],[0,ymax],v=>v+"%",v=>"$"+fmt(v),[0,4,8,12,16],[0,ymax/2,ymax]);
+  let rows=`<tr><th>Model</th><th>Best cutoff</th><th>Latency</th><th>Cost / 1k pauses</th></tr>`;let best=null;
+  all.forEach((os,i)=>{const pts=os.filter(o=>o.cut<=16&&o.cost<=ymax).map(o=>X(o.cut)+","+Y(o.cost));el("polyline",{points:pts.join(" "),fill:"none",stroke:HEX[i],"stroke-width":2},svg);
+    const b=os.reduce((a,o)=>o.cost<a.cost?o:a);if(b.cut<=16)el("circle",{cx:X(b.cut),cy:Y(Math.min(b.cost,ymax)),r:4.5,fill:HEX[i]},svg);
+    if(!best||b.cost<best.cost)best=Object.assign({i},b);
+    rows+=`<tr><td><span style="color:${HEX[i]}">●</span> ${D.curves[i].name}</td><td>${b.cut.toFixed(1)}%</td><td>${fmt(b.lat)} ms</td><td>$${fmt(b.cost,0)}</td></tr>`});
+  txt(svg,W/2,H-4,"cutoff rate (operating point)",{"text-anchor":"middle"});
+  $("#opTable").innerHTML=rows;
+  S.cutChoice=Math.max(0.6,Math.min(15,all[0].reduce((a,o)=>o.cost<a.cost?o:a).cut));
+}
+
+/* ---------------- DEPLOY (integer program) ---------------- */
+const TIERS=[ // cost $/stream-hr, gpu share per stream, cpu cores per stream
+  {i:0,c:0.060,g:1/30,u:0.1},{i:1,c:0.045,g:1/40,u:0.1},{i:2,c:0.042,g:1/42,u:0.1},{i:3,c:0.016,g:1/110,u:0.1},{i:4,c:0.006,g:0,u:0.5}];
+function renderTiers(){
+  let h=`<tr><th>Tier</th><th>Hardware</th><th>Latency @ ${S.cutChoice.toFixed(1)}% cutoff</th><th>$ / stream-hr</th><th>GPU per stream</th><th>CPU cores / stream</th></tr>`;
+  TIERS.forEach((t,k)=>{const c=D.curves[t.i];h+=`<tr><td><span style="color:${HEX[t.i]}">●</span> ${c.name}</td><td>${c.hw}</td><td>${fmt(interpLatency(c,S.cutChoice))} ms</td><td><input type="number" step="0.001" data-k="${k}" data-f="c" value="${t.c}" style="width:90px"></td><td><input type="number" step="0.001" data-k="${k}" data-f="g" value="${t.g.toFixed(4)}" style="width:90px"></td><td><input type="number" step="0.05" data-k="${k}" data-f="u" value="${t.u}" style="width:80px"></td></tr>`});
+  $("#tierTable").innerHTML=h;
+  $("#tierTable").querySelectorAll("input").forEach(inp=>inp.onchange=()=>{TIERS[+inp.dataset.k][inp.dataset.f]=+inp.value;runLP()});
+  $("#lpCut").textContent=`Cutoff rate from the Decide page: ${S.cutChoice.toFixed(1)}%`;
+}
+function buildModel(Dm,L,G,U){
+  const model={optimize:"cost",opType:"min",constraints:{dem:{equal:Dm},gpu:{max:G},cpu:{max:U},lat:{max:L*Dm}},variables:{},ints:{}};
+  TIERS.forEach((t,k)=>{const lat=interpLatency(D.curves[t.i],S.cutChoice);model.variables["x"+k]={cost:t.c,dem:1,gpu:t.g,cpu:t.u,lat};model.ints["x"+k]=1});
+  return model;
+}
+function runLP(){
+  if(!window.solver){$("#lpOut").textContent="Loading solver…";return}
+  const Dm=Math.max(1,Math.round(+$("#lpD").value||S.peak)),L=+$("#lpL").value,G=+$("#lpG").value,U=+$("#lpU").value;
+  const r=solver.Solve(buildModel(Dm,L,G,U));
+  let h=`<tr><th>Tier</th><th>Streams</th><th>Latency</th><th>$/hr</th></tr>`;
+  if(!r.feasible){$("#lpTable").innerHTML=h;$("#lpOut").innerHTML=`<b>Infeasible.</b> No mix meets a ${L} ms average latency with ${G} GPUs and ${U} cores for ${Dm} streams. Add hardware, relax the SLA, or accept a higher cutoff rate on the Decide page.`;$("#lpSens").textContent="";return}
+  let lat=0;TIERS.forEach((t,k)=>{const x=Math.round(r["x"+k]||0);const l=interpLatency(D.curves[t.i],S.cutChoice);lat+=x*l;
+    h+=`<tr><td><span style="color:${HEX[t.i]}">●</span> ${D.curves[t.i].name}</td><td>${x}</td><td>${fmt(l)} ms</td><td>$${(x*t.c).toFixed(2)}</td></tr>`});
+  $("#lpTable").innerHTML=h;
+  const cost=r.result;
+  $("#lpOut").innerHTML=`<b>Minimum cost: $${cost.toFixed(2)}/hour</b> at peak, about $${fmt(cost*24*30*0.45,0)}/month if average load is 45% of peak. Average latency ${fmt(lat/Dm)} ms (SLA ${L} ms).`;
+  const r2=solver.Solve(buildModel(Dm,L,G+1,U));const r3=solver.Solve(buildModel(Dm,L-50,G,U));
+  $("#lpSens").innerHTML=`+1 GPU → ${r2.feasible?"$"+r2.result.toFixed(2)+"/hr (saves $"+(cost-r2.result).toFixed(2)+"/hr)":"n/a"}. Tightening the SLA by 50 ms → ${r3.feasible?"$"+r3.result.toFixed(2)+"/hr (+$"+(r3.result-cost).toFixed(2)+")":"infeasible"}. Re-solving with one parameter changed is how we read the shadow price.`;
+}
+
+/* ---------------- DEMO ---------------- */
+function logit(f){const m=D.demo_model;let t=m.w[0];const x=[f.sil,f.fall,f.filler,Math.log1p(f.words)];for(let j=0;j<4;j++)t+=m.w[j+1]*(x[j]-m.mean[j])/m.std[j];return 1/(1+Math.exp(-t))}
+// Built-in simulated conversation (used if real traces are not present)
+function simClip(){
+  const segs=[ // caller speech segments + pauses
+    ["caller",0.0,2.6,"Hi, I need to move my appointment with Dr. Patel to…",{type:"hold",len:0.9,fall:.25,filler:0,words:10}],
+    ["caller",3.5,4.4,"um…",{type:"hold",len:1.1,fall:.3,filler:1,words:1}],
+    ["caller",5.5,6.6,"Thursday, if that works.",{type:"eot",len:0.0,fall:.8,filler:0,words:4}],
+    ["agent",7.2,9.6,"Sure. I have Thursday at 10:40 or 2:15.",null],
+    ["caller",10.0,11.2,"The 2:15, and also —",{type:"hold",len:0.85,fall:.3,filler:1,words:5}],
+    ["caller",12.05,14.0,"can you send me a text reminder?",{type:"eot",len:0,fall:.75,filler:0,words:7}],
+    ["agent",14.6,16.8,"Done. You'll get a reminder Wednesday evening.",null],
+    ["caller",17.2,18.0,"Perfect, so…",{type:"hold",len:1.0,fall:.35,filler:1,words:2}],
+    ["caller",19.0,20.0,"that's everything. Thanks!",{type:"eot",len:0,fall:.85,filler:0,words:4}],
+    ["agent",20.6,22.0,"You're welcome. Bye!",null]];
+  const hz=25,dur=22.5,n=Math.round(dur*hz),p=new Array(n).fill(0.04);const pauses=[],transcript=[];
+  segs.forEach((s,i)=>{transcript.push({speaker:s[0],start_s:s[1],end_s:s[2],text:s[3]});
+    if(s[4]){const nxt=segs[i+1];const st=s[2],en=nxt?nxt[1]:st+1;pauses.push({start_s:st,end_s:en,type:s[4].type});
+      const pen=s[4].type==="eot"?st+1.5:en;for(let t=st;t<pen;t+=1/hz){const f={sil:t-st,fall:s[4].fall,filler:s[4].filler,words:s[4].words};p[Math.round(t*hz)]=logit(f)}}
+    });
+  return {id:"sim",title:"Simulated clinic call (in-browser model)",audio:null,duration_s:dur,hz,p,pauses,transcript,model:"in-browser logistic stand-in",sim:true};
+}
+let CLIPS=[];let play=null;
+function initDemo(){
+  CLIPS=(Array.isArray(window.ONA_TRACES)&&window.ONA_TRACES.length?window.ONA_TRACES:[]).concat([simClip()]);
+  $("#clipSel").innerHTML=CLIPS.map((c,i)=>`<option value="${i}">${c.title}</option>`).join("");
+  $("#clipSel").onchange=()=>{stopPlay();drawClip(curClip(),0)};
+  $("#playBtn").onclick=()=>play?stopPlay():startPlay();
+  drawClip(curClip(),0);
+}
+const curClip=()=>CLIPS[+$("#clipSel").value||0];
+function evaluate(c){ // compute decisions for naive timer and TurnDesk over the whole clip
+  const out={naive:[],ona:[]};
+  c.pauses.forEach(pa=>{const len=pa.end_s-pa.start_s;
+    // naive: fires at 0.7s of silence
+    const nf=pa.start_s+0.7;out.naive.push({pa,fire:nf<pa.end_s||pa.type==="eot"?Math.max(nf,pa.start_s+0.7):null});
+    let of=null;for(let t=pa.start_s;t<(pa.type==="eot"?pa.end_s+3:pa.end_s);t+=1/c.hz){const v=c.p[Math.round(t*c.hz)];if(v!=null&&v>=S.tau){of=t;break}}
+    if(of===null&&pa.type==="eot")of=pa.start_s+3.0; // fallback timeout
+    out.ona.push({pa,fire:of});});
+  // for hold pauses, firing only counts if before the caller resumes
+  const sum=list=>{let cut=0,lat=[];list.forEach(d=>{if(d.pa.type==="hold"){if(d.fire!==null&&d.fire<d.pa.end_s)cut++}else{lat.push(d.fire-d.pa.start_s)}});return{cut,lat:lat.length?lat.reduce((a,b)=>a+b,0)/lat.length:null}};
+  return {out,naive:sum(out.naive),ona:sum(out.ona)};
+}
+function drawClip(c,t){
+  const svg=$("#tl");svg.innerHTML="";const W=1000,H=250,m={l:40,r:10,t:14,b:60};
+  const X=v=>m.l+v/c.duration_s*(W-m.l-m.r),Y=v=>m.t+(1-v)*(H-m.t-m.b);
+  c.pauses.forEach(pa=>el("rect",{x:X(pa.start_s),y:m.t,width:Math.max(1,X(pa.end_s)-X(pa.start_s)),height:H-m.t-m.b,fill:pa.type==="hold"?"rgba(255,180,84,.18)":"rgba(124,242,195,.13)"},svg));
+  [0,.5,1].forEach(v=>{el("line",{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),stroke:"#232733"},svg);txt(svg,m.l-6,Y(v)+4,v.toFixed(1),{"text-anchor":"end"})});
+  el("line",{x1:m.l,x2:W-m.r,y1:Y(S.tau),y2:Y(S.tau),stroke:"#7cf2c3","stroke-dasharray":"5 5","stroke-opacity":.7},svg);
+  txt(svg,W-m.r,Y(S.tau)-5,"τ",{"text-anchor":"end",fill:"#7cf2c3"});
+  // speech bars
+  c.transcript.forEach(s=>el("rect",{x:X(s.start_s),y:H-m.b+14+(s.speaker==="agent"?18:0),width:Math.max(2,X(s.end_s)-X(s.start_s)),height:12,rx:4,fill:s.speaker==="agent"?"#5aa9ff":"#eef0f4","fill-opacity":s.speaker==="agent"?.8:.55},svg));
+  txt(svg,4,H-m.b+24,"caller",{"font-size":10});txt(svg,4,H-m.b+42,"agent",{"font-size":10});
+  {const pts=[];for(let i=0;i<c.p.length;i++)pts.push(X(i/c.hz)+","+Y(c.p[i]));el("polyline",{points:pts.join(" "),fill:"none",stroke:"#7cf2c3","stroke-width":1.2,"stroke-opacity":.22},svg)}
+  const n=Math.min(c.p.length,Math.round(t*c.hz)+1);
+  if(n>1){const pts=[];for(let i=0;i<n;i++)pts.push(X(i/c.hz)+","+Y(c.p[i]));el("polyline",{points:pts.join(" "),fill:"none",stroke:"#7cf2c3","stroke-width":2},svg)}
+  // decisions up to t
+  const ev=evaluate(c);
+  ev.out.ona.forEach(d=>{if(d.fire!==null&&d.fire<=t){const bad=d.pa.type==="hold"&&d.fire<d.pa.end_s;el("circle",{cx:X(d.fire),cy:Y(S.tau),r:6,fill:bad?"#ff6b6b":"#5aa9ff"},svg)}});
+  ev.out.naive.forEach(d=>{if(d.fire!==null&&d.fire<=t){const bad=d.pa.type==="hold"&&d.fire<d.pa.end_s;el("path",{d:`M${X(d.fire)-5} ${H-m.b+4} l5 -8 l5 8 z`,fill:bad?"#ff6b6b":"#8a91a1"},svg)}});
+  el("line",{x1:X(t),x2:X(t),y1:m.t,y2:H-m.b,stroke:"#eef0f4","stroke-opacity":.5},svg);
+  $("#srcTag").className="tag "+(c.sim?"sim":"real");$("#srcTag").textContent=c.sim?"simulated":"real model output";
+  $("#trans").innerHTML=c.transcript.filter(s=>s.start_s<=t).slice(-3).map(s=>`<div class="${s.speaker==="agent"?"a":"c"}"><b>${s.speaker==="agent"?"Agent":"Caller"}:</b> ${s.text}</div>`).join("")||`<span class="note">${c.model}${c.note?" · "+c.note:""}</span>`;
+  // scoreboards (final)
+  if(t>=c.duration_s-0.05||t===0){
+    const f=t===0?null:ev;
+    $("#nCut").textContent=f?f.naive.cut:"–";$("#oCut").textContent=f?f.ona.cut:"–";
+    $("#nLat").textContent=f&&f.naive.lat!=null?Math.round(f.naive.lat*1000)+" ms":"–";$("#oLat").textContent=f&&f.ona.lat!=null?Math.round(f.ona.lat*1000)+" ms":"–";
+  }
+  return ev;
+}
+let logged=new Set();
+function logEvents(c,ev,t){
+  const L=$("#log");
+  ev.out.ona.forEach((d,i)=>{const key="o"+i;if(d.fire!==null&&d.fire<=t&&!logged.has(key)){logged.add(key);const bad=d.pa.type==="hold"&&d.fire<d.pa.end_s;
+    L.innerHTML+=`<div class="${bad?"bad":"ok"}">[${d.fire.toFixed(2)}s] TurnDesk ${bad?"would cut in during a hesitation ✗":(d.pa.type==="eot"?"responds "+Math.round((d.fire-d.pa.start_s)*1000)+" ms after the caller stopped ✓":"holds ✓")}</div>`;L.scrollTop=1e9}});
+  ev.out.naive.forEach((d,i)=>{const key="n"+i;if(d.fire!==null&&d.fire<=t&&!logged.has(key)){logged.add(key);const bad=d.pa.type==="hold"&&d.fire<d.pa.end_s;
+    if(bad||d.pa.type==="eot"){L.innerHTML+=`<div class="${bad?"bad":"mid"}">[${d.fire.toFixed(2)}s] 700 ms timer ${bad?"cuts the caller off mid-sentence ✗":"responds after 700 ms"}</div>`;L.scrollTop=1e9}}});
+  ev.out.ona.forEach((d,i)=>{const key="h"+i;if(d.pa.type==="hold"&&t>=d.pa.end_s&&!logged.has(key)&&!(d.fire!==null&&d.fire<d.pa.end_s)){logged.add(key);L.innerHTML+=`<div class="ok">[${d.pa.end_s.toFixed(2)}s] TurnDesk waited through a ${Math.round((d.pa.end_s-d.pa.start_s)*1000)} ms hesitation ✓</div>`;L.scrollTop=1e9}});
+}
+let audio=null;
+function startPlay(){
+  const c=curClip();logged=new Set();$("#log").innerHTML="";$("#playBtn").textContent="■ Stop";
+  const t0=performance.now();
+  if(c.audio){audio=new Audio(c.audio);audio.play().catch(()=>{})}
+  const tick=()=>{const t=audio&&!audio.paused?audio.currentTime:(performance.now()-t0)/1000;
+    const ev=drawClip(c,Math.min(t,c.duration_s));logEvents(c,ev,t);
+    if(t<c.duration_s&&play)play=requestAnimationFrame(tick);else{drawClip(c,c.duration_s);stopPlay(true)}};
+  play=requestAnimationFrame(tick);
+}
+function stopPlay(done){if(play)cancelAnimationFrame(play);play=null;if(audio){audio.pause();audio=null}$("#playBtn").textContent="▶ Play";}
+
+/* ---------------- MIC MODE ---------------- */
+let mic=null;
+async function startMic(){
+  if(mic){mic.stop();return}
+  $("#micCard").style.display="block";
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();const src=ctx.createMediaStreamSource(stream);const an=ctx.createAnalyser();an.fftSize=1024;src.connect(an);
+    const buf=new Float32Array(an.fftSize);let noise=0.004,speaking=false,silStart=null,speechStart=null,hist=[],lastFiller=0,fired=false,raf;
+    let rec=null;const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(SR){try{rec=new SR();rec.continuous=true;rec.interimResults=true;rec.onresult=e=>{const r=e.results[e.results.length-1][0].transcript.trim().toLowerCase();lastFiller=/(\bum+|\buh+|\band|\bso|\bbut|\blike|\bor)$/.test(r)?1:0};rec.onend=()=>{if(mic)try{rec.start()}catch(_){}};rec.start()}catch(_){rec=null}}
+    const loop=()=>{an.getFloatTimeDomainData(buf);let s=0;for(const v of buf)s+=v*v;const rms=Math.sqrt(s/buf.length);const now=performance.now()/1000;
+      hist.push(rms);if(hist.length>40)hist.shift();
+      const on=rms>Math.max(noise*3,0.012);
+      if(on){if(!speaking){speaking=true;speechStart=now;fired=false}silStart=null}else{noise=0.98*noise+0.02*rms;if(speaking){speaking=false;silStart=now}}
+      let p=0.02,f=null;
+      if(!speaking&&silStart!==null){const h=hist.slice(-40);const a=h.slice(0,10).reduce((x,y)=>x+y,0)/10,b=h.slice(20,30).reduce((x,y)=>x+y,0)/10;
+        const fall=Math.max(0,Math.min(1,a>0?1-b/a:0));f={sil:now-silStart,fall,filler:lastFiller,words:Math.max(1,Math.round((silStart-speechStart)*2.6))};p=logit(f);
+        if(p>=S.tau&&!fired){fired=true;$("#micState").textContent="🗣 agent would respond now";$("#micState").style.color="var(--acc)"}}
+      else if(speaking){$("#micState").textContent="caller speaking…";$("#micState").style.color=""}
+      $("#micG").style.width=(p*100).toFixed(0)+"%";$("#micP").textContent="P = "+p.toFixed(2)+"   (τ = "+S.tau.toFixed(2)+")";
+      $("#micFeat").textContent=f?`silence ${f.sil.toFixed(2)}s · energy fall ${f.fall.toFixed(2)} · trailing filler ${f.filler} · ~${f.words} words`:"";
+      raf=requestAnimationFrame(loop)};
+    loop();
+    mic={stop(){cancelAnimationFrame(raf);stream.getTracks().forEach(t=>t.stop());ctx.close();if(rec)try{rec.onend=null;rec.stop()}catch(_){}mic=null;$("#micBtn").textContent="🎙 Use my microphone"}};
+    $("#micBtn").textContent="■ Stop microphone";
+  }catch(e){$("#micState").textContent="Microphone unavailable: "+e.message}
+}
+
+/* ---------------- boot ---------------- */
+function boot(){
+  route();drawHero();homeStats();drawPareto();fitForecast();drawForecast();
+  $("#preset").onchange=()=>{const v=PRESETS[$("#preset").value];$("#cCut").value=v[0].toFixed(2);$("#cSec").value=v[1].toFixed(2);$("#cBc").value=v[2].toFixed(2);renderAll()};
+  ["#cCut","#cSec","#cBc","#pSl"].forEach(s=>$(s).addEventListener("input",renderAll));
+  ["#callMin","#zSel","#nClin"].forEach(s=>$(s).addEventListener("input",()=>{updatePeak();runLP()}));
+  ["#lpD","#lpL","#lpG","#lpU"].forEach(s=>$(s).addEventListener("change",runLP));
+  $("#lpRun").onclick=runLP;$("#micBtn").onclick=startMic;
+  renderAll();initDemo();
+}
+function renderAll(){renderDecide();renderTiers();runLP();if(CLIPS.length&&!play)drawClip(curClip(),0)}
+if(document.readyState==="loading")addEventListener("DOMContentLoaded",boot);else boot();
+addEventListener("load",runLP);
+</script>
+</body>
+</html>
