@@ -597,7 +597,7 @@ function evaluate(c){ // compute decisions for naive timer and TurnDesk over the
 }
 function drawTraj(svg,callerDb,partnerDb,W=560,H=155){
   svg.innerHTML="";if(!callerDb||!callerDb.length)return;
-  const m={l:42,r:10,t:10,b:26};
+  const m={l:44,r:22,t:10,b:26};
   const {X,Y}=axes(svg,W,H,m,[0.2,3.0],[-36,6],v=>"+"+v.toFixed(1)+"s",v=>v+" dB",[0.2,1.0,2.0,3.0],[-35,-22,-10,5]);
   el("line",{x1:m.l,x2:W-m.r,y1:Y(-22),y2:Y(-22),stroke:"#ff6b6b","stroke-dasharray":"4 4","stroke-opacity":.75},svg);
   const pts=arr=>arr.map((v,i)=>X(0.2+i*0.2)+","+Y(Math.max(-36,Math.min(6,v)))).join(" ");
