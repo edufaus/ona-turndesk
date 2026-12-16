@@ -267,10 +267,6 @@ footer{padding:32px 0 48px;border-top:1px solid var(--line);font-size:12.5px;col
         <div class="row">
           <button class="btn pri" id="duplexStartBtn">Start live test</button>
           <button class="btn sm" id="forceAgentBtn" disabled>Have agent speak now</button>
-          <div class="seg" role="group" aria-label="Agent voice loop">
-            <button id="loopBlahBtn" class="on" type="button">"Blah blah" loop</button>
-            <button id="loopClinicBtn" type="button">Clinic loop</button>
-          </div>
         </div>
         <div class="meta"><span class="dot" id="wsDot"></span><span id="wsText">Checking live streaming server...</span></div>
       </div>
@@ -316,28 +312,27 @@ footer{padding:32px 0 48px;border-top:1px solid var(--line);font-size:12.5px;col
   <div class="wrap">
     <div class="sec-head">
       <div>
-        <h2>Decision engine: turning probabilities into policy</h2>
-        <p class="sub" style="margin-top:8px">Ona predicts the probability <i>p</i> that a caller is done. Every business still has to choose a policy under uncertainty: speak now (risking an interruption) or wait (adding awkward silence). Set your business trade-off below to compute the exact optimal threshold τ* and expected cost on 71,654 real pauses.</p>
+        <h2>Decision policy: connecting prediction to TO 301</h2>
+        <p class="sub" style="margin-top:8px">In TO 301, Modules 5 and 6 show how a predictive model outputs a probability <i>p</i> and trades off false positives against false negatives, while Module 3 shows how to choose a decision rule under uncertainty. Ona is a deeper speech-model version of that exact same framework. Instead of inventing dollar numbers, simply set one operational priority: how many seconds of awkward silence equals one false interruption?</p>
       </div>
-      <div class="meta" style="text-align:right">Predict (Ona probability + real LiveKit curves)<br>Decide (EMV, Maximin, Maximax, Minimax Regret)</div>
+      <div class="meta" style="text-align:right">Modules 5 &amp; 6: Ona probability + real error frontier<br>Module 3: Expected risk, Maximin, Maximax, Regret</div>
     </div>
 
     <div class="grid g2">
       <div class="panel">
-        <h3>1. Your business trade-off</h3>
+        <h3>1. Set your operational priority</h3>
         <div class="grid g2" style="margin-top:14px">
-          <label class="field">Business preset<select id="preset"><option value="clinic">Medical clinic (interrupting hurts most)</option><option value="support">Customer support (balanced)</option><option value="drive">Drive-thru ordering (speed matters most)</option></select></label>
+          <label class="field">Use case preset<select id="preset"><option value="clinic">Medical clinic (careful: 3.0x)</option><option value="support">Customer support (balanced: 2.0x)</option><option value="drive">Drive-thru ordering (fast: 0.8x)</option></select></label>
           <label class="field">Inspect single pause at p = <span class="mono" id="pLbl" style="color:var(--gold)">0.65</span><input type="range" id="pSl" min="0" max="1" step="0.01" value="0.65"></label>
-          <label class="field">Cost of interrupting a caller ($)<input type="number" id="cCut" value="2.00" step="0.25" min="0.1"></label>
-          <label class="field">Cost of 1 second of awkward silence ($)<input type="number" id="cSec" value="0.60" step="0.10" min="0.1"></label>
+          <label class="field" style="grid-column:1 / -1">Interruption penalty weight k = <span class="mono" id="kLbl" style="color:var(--gold)">3.0</span> sec equiv. <span style="color:var(--ink3);font-weight:400">(cutting a caller off feels k times worse than 1 s of silence)</span><input type="range" id="kSl" min="0.4" max="6.0" step="0.1" value="3.0"></label>
         </div>
 
         <div class="notice" id="decOut" style="margin-top:18px"></div>
       </div>
 
       <div class="panel">
-        <h3>2. Payoff table under uncertainty (expected cost)</h3>
-        <p class="sub" style="font-size:13px;margin-bottom:12px">At any pause, either the caller is finished (probability <i>p</i>) or just hesitating (1 &minus; <i>p</i>). Speaking now costs C<sub>cut</sub> if they are still talking; waiting 1 second costs C<sub>wait</sub> if they were already finished.</p>
+        <h3>2. Module 3 decision table under uncertainty</h3>
+        <p class="sub" style="font-size:13px;margin-bottom:12px">At any pause, the caller is either done (probability <i>p</i>) or still thinking (1 &minus; <i>p</i>). Speaking too early adds a penalty of <i>k</i> seconds-equivalent; waiting 1 second when they already finished adds 1.0 second of delay.</p>
         <div class="scr"><table id="payoff"></table></div>
         <div class="meta" id="regretNote" style="margin-top:12px"></div>
       </div>
@@ -345,15 +340,15 @@ footer{padding:32px 0 48px;border-top:1px solid var(--line);font-size:12.5px;col
 
     <div class="grid g2" style="margin-top:20px">
       <div class="panel">
-        <h3>Expected cost vs. Ona's probability p</h3>
-        <p class="sub" style="font-size:13px;margin-bottom:10px">Where the two lines cross is the exact EMV break-even threshold τ* = C<sub>cut</sub> / (C<sub>cut</sub> + C<sub>wait</sub>). Changing your costs updates τ* in the A/B call demo above immediately.</p>
+        <h3>Expected friction vs. Ona's probability p</h3>
+        <p class="sub" style="font-size:13px;margin-bottom:10px">Where the two lines cross is the exact Module 3 break-even threshold τ* = k / (k + 1). Adjusting k updates τ* in the A/B call demo above immediately.</p>
         <svg id="emvChart" class="chart" viewBox="0 0 520 250"></svg>
-        <div class="legend"><span><i style="background:var(--slate)"></i>Speak now: (1 &minus; p) · C<sub>cut</sub></span><span><i style="background:var(--gold)"></i>Wait 1 second: p · C<sub>wait</sub></span></div>
+        <div class="legend"><span><i style="background:var(--slate)"></i>Speak now: (1 &minus; p) · k</span><span><i style="background:var(--gold)"></i>Wait 1 second: p · 1.0</span></div>
       </div>
 
       <div class="panel">
-        <h3>Expected cost per 1,000 real pauses (LiveKit eot-bench)</h3>
-        <p class="sub" style="font-size:13px;margin-bottom:10px">Applies your exact C<sub>cut</sub> and C<sub>wait</sub> to every threshold measured on 71,654 real English pauses (55% hesitations, 45% true ends). The dot marks each model's cost-minimizing operating point.</p>
+        <h3>Weighted friction on 71,654 real pauses (LiveKit eot-bench)</h3>
+        <p class="sub" style="font-size:13px;margin-bottom:10px">Applies your exact priority weight k across every threshold measured on 71,654 real English pauses (55% hesitations, 45% true ends). Lower equivalent seconds of friction per 1,000 pauses is better.</p>
         <svg id="costChart" class="chart" viewBox="0 0 520 225"></svg>
         <div class="scr" style="margin-top:10px"><table id="opTable"></table></div>
       </div>
@@ -398,9 +393,9 @@ footer{padding:32px 0 48px;border-top:1px solid var(--line);font-size:12.5px;col
       <div class="panel">
         <h3>What is assumed or limited</h3>
         <ul class="clean" style="margin-top:12px">
-          <li><b>Business dollar costs:</b> $2.00 per cutoff and $0.60/s of wait time are illustrative defaults. In deployment, a company estimates these directly from A/B tests measuring hang-up and repeat-call rates.</li>
+          <li><b>Operational priority weight k:</b> The default weight (k = 3.0, meaning an interruption hurts 3x as much as 1 second of silence) is a transparent policy lever rather than a fabricated dollar figure. In production, a team tunes k from A/B tests comparing hang-up rates across thresholds.</li>
           <li><b>Live mic model gap:</b> the interactive microphone test uses the smaller CPU-friendly <b>Ona-36M</b> WebSocket server (<span class="mono">space/app.py</span>) or a lightweight browser fallback when no server is running, rather than hosting the GPU-based <b>Ona-Large</b> ensemble.</li>
-          <li><b>No LLM conversation loop:</b> the live mic test uses a looping agent voice ("blah blah" / clinic loop) so the evaluation focuses purely on turn-taking and volume modulation without LLM latency noise.</li>
+          <li><b>No LLM conversation loop:</b> the live mic test uses a looping "blah blah" voice track so the evaluation focuses purely on turn-taking and volume modulation without LLM latency noise.</li>
         </ul>
       </div>
     </div>
@@ -555,12 +550,12 @@ function startAB(mode){
         firedEvents.add(idx);
         const bad=d.pa.type==="hold"&&d.fire<d.pa.end_s;
         if(bad){
-          playBotClip("bi_"+lang+".mp3");
+          playBotClip("bi_"+c.id+".mp3");
           box.className="ab-status cut";
           $("#abHeadline").textContent=`Bot interrupted caller mid-sentence at ${d.fire.toFixed(1)}s`;
           $("#abSub").textContent="The caller was only pausing to think. The 700 ms timer fired anyway and talked right over them.";
         }else if(d.pa.type==="eot"){
-          playBotClip("br_"+lang+".mp3");
+          playBotClip("br_"+c.id+".mp3");
           box.className="ab-status reply";
           const ms=Math.round((d.fire-d.pa.start_s)*1000);
           $("#abHeadline").textContent=(mode==="ona"?"Ona-Large":"700 ms bot")+` replied cleanly (${ms} ms after caller finished)`;
@@ -661,7 +656,7 @@ function setBanner(mode,eyebrow,title,sub){
 }
 
 async function ensureLoopBuffers(ctx){
-  for(const name of ["blah","clinic"]){
+  for(const name of ["blah"]){
     if(DUPLEX.agentBuffers[name])continue;
     try{const r=await fetch(`audio/agent_${name}.mp3`);if(r.ok)DUPLEX.agentBuffers[name]=await ctx.decodeAudioData(await r.arrayBuffer())}catch(_){}
   }
@@ -786,74 +781,73 @@ function stopDuplex(){
 }
 function sendWsConfig(){if(DUPLEX.ws&&DUPLEX.ws.readyState===1)DUPLEX.ws.send(JSON.stringify({type:"config",thr:+$("#liveThrSl").value,loop:DUPLEX.loopName,echo_rms:+$("#echoSl").value}))}
 
-/* ---------------- CLEAN 2x2 MODULE 3 DECISION ENGINE ---------------- */
-const PRESETS = { clinic: [2.00, 0.60], support: [1.50, 0.60], drive: [0.80, 1.00] };
+/* ---------------- CLEAN 2x2 MODULE 3 DECISION POLICY (NO FAKE DOLLARS) ---------------- */
+const PRESETS = { clinic: 3.0, support: 2.0, drive: 0.8 };
 
 function renderDecision(){
-  const cc=Math.max(0.05,+$("#cCut").value||2.0), cw=Math.max(0.05,+$("#cSec").value||0.6), p=+$("#pSl").value;
+  const k=Math.max(0.2,+$("#kSl").value||3.0), p=+$("#pSl").value;
+  $("#kLbl").textContent=k.toFixed(1);
   $("#pLbl").textContent=p.toFixed(2);
-  // Clean 2x2 payoff table (cost, lower is better):
-  //   Speak now:  Done = $0.00, Pausing = C_cut
-  //   Wait 1 sec: Done = C_wait, Pausing = $0.00
-  const P=[[0, cc],[cw, 0]];
+  // 2x2 decision table in equivalent seconds of friction (lower is better):
+  //   Speak now:  Done = 0.0 s, Pausing = k sec equiv.
+  //   Wait 1 sec: Done = 1.0 s, Pausing = 0.0 s
+  const P=[[0, k],[1.0, 0]];
   const names=["Speak now","Wait 1 second"];
   const emvs=P.map(r=>p*r[0]+(1-p)*r[1]);
   const worst=P.map(r=>Math.max(...r));
   const best=P.map(r=>Math.min(...r));
-  const colMin=[0,0];
-  const maxReg=P.map(r=>Math.max(r[0]-colMin[0],r[1]-colMin[1]));
+  const maxReg=P.map(r=>Math.max(r[0],r[1]));
   const argmin=a=>a.indexOf(Math.min(...a));
   const bE=argmin(emvs), bW=argmin(worst), bR=argmin(maxReg);
 
-  S.tau = cc / (cc + cw);
+  S.tau = k / (k + 1.0);
   $("#tauLbl").textContent=S.tau.toFixed(2);
 
-  let h=`<tr><th>Action</th><th>Caller done (p=${p.toFixed(2)})</th><th>Still pausing (${(1-p).toFixed(2)})</th><th>EMV cost</th><th>Maximin (worst)</th><th>Maximax (best)</th><th>Max regret</th></tr>`;
+  let h=`<tr><th>Action</th><th>Caller done (p=${p.toFixed(2)})</th><th>Still pausing (${(1-p).toFixed(2)})</th><th>Expected risk</th><th>Maximin (worst)</th><th>Maximax (best)</th><th>Max regret</th></tr>`;
   P.forEach((r,i)=>{
-    h+=`<tr><td>${names[i]}</td><td class="mono">$${r[0].toFixed(2)}</td><td class="mono">$${r[1].toFixed(2)}</td><td class="mono ${i===bE?"best":""}">$${emvs[i].toFixed(2)}</td><td class="mono ${i===bW?"best":""}">$${worst[i].toFixed(2)}</td><td class="mono">$${best[i].toFixed(2)}</td><td class="mono ${i===bR?"best":""}">$${maxReg[i].toFixed(2)}</td></tr>`;
+    h+=`<tr><td>${names[i]}</td><td class="mono">${r[0].toFixed(2)}s</td><td class="mono">${r[1].toFixed(2)}s</td><td class="mono ${i===bE?"best":""}">${emvs[i].toFixed(2)}s</td><td class="mono ${i===bW?"best":""}">${worst[i].toFixed(2)}s</td><td class="mono">${best[i].toFixed(2)}s</td><td class="mono ${i===bR?"best":""}">${maxReg[i].toFixed(2)}s</td></tr>`;
   });
   $("#payoff").innerHTML=h;
-  $("#decOut").innerHTML=`<b>Optimal EMV threshold: τ* = ${S.tau.toFixed(2)}</b> (speak as soon as Ona's confidence reaches ${Math.round(S.tau*100)}%). At p = ${p.toFixed(2)}, EMV recommends <b>${names[bE]}</b> ($${emvs[bE].toFixed(2)} expected cost vs. $${emvs[1-bE].toFixed(2)}).`;
-  $("#regretNote").textContent=`Risk-averse (Maximin) and Minimax Regret both choose "${names[bW]}" (max loss $${worst[bW].toFixed(2)} vs. $${worst[1-bW].toFixed(2)}).`;
+  $("#decOut").innerHTML=`<b>Optimal break-even threshold: τ* = ${S.tau.toFixed(2)}</b> (speak once Ona is ${Math.round(S.tau*100)}% confident). At p = ${p.toFixed(2)}, expected value recommends <b>${names[bE]}</b> (${emvs[bE].toFixed(2)}s equiv. friction vs. ${emvs[1-bE].toFixed(2)}s).`;
+  $("#regretNote").textContent=`Conservative (Maximin) and Minimax Regret both choose "${names[bW]}" (worst-case penalty ${worst[bW].toFixed(1)}s vs. ${worst[1-bW].toFixed(1)}s).`;
 
-  drawEMV(cc,cw,p);
-  drawCost(cc,cw);
+  drawEMV(k,p);
+  drawCost(k);
   if(CLIPS.length&&!playRaf)drawClip(curClip(),curT);
 }
 
-function drawEMV(cc,cw,p){
+function drawEMV(k,p){
   const svg=$("#emvChart");svg.innerHTML="";const W=520,H=250,m={l:48,r:12,t:12,b:32};
-  const ymax=Math.max(cc,cw)*1.08;
-  const {X,Y}=axes(svg,W,H,m,[0,1],[0,ymax],v=>v.toFixed(1),v=>"$"+v.toFixed(2),[0,.2,.4,.6,.8,1],[0,ymax/2,ymax]);
-  el("line",{x1:X(0),y1:Y(cc),x2:X(1),y2:Y(0),stroke:"#7aa8e8","stroke-width":2.2},svg);
-  el("line",{x1:X(0),y1:Y(0),x2:X(1),y2:Y(cw),stroke:"#e6c37e","stroke-width":2.2},svg);
+  const ymax=Math.max(k,1.0)*1.08;
+  const {X,Y}=axes(svg,W,H,m,[0,1],[0,ymax],v=>v.toFixed(1),v=>v.toFixed(1)+"s",[0,.2,.4,.6,.8,1],[0,ymax/2,ymax]);
+  el("line",{x1:X(0),y1:Y(k),x2:X(1),y2:Y(0),stroke:"#7aa8e8","stroke-width":2.2},svg);
+  el("line",{x1:X(0),y1:Y(0),x2:X(1),y2:Y(1.0),stroke:"#e6c37e","stroke-width":2.2},svg);
   el("line",{x1:X(S.tau),x2:X(S.tau),y1:m.t,y2:H-m.b,stroke:"#6ec49c","stroke-dasharray":"4 4"},svg);
-  el("circle",{cx:X(S.tau),cy:Y(S.tau*cw),r:4.5,fill:"#6ec49c"},svg);
+  el("circle",{cx:X(S.tau),cy:Y(S.tau*1.0),r:4.5,fill:"#6ec49c"},svg);
   txt(svg,Math.min(W-85,X(S.tau)+6),m.t+12,"τ* = "+S.tau.toFixed(2),{fill:"#6ec49c","font-family":"JetBrains Mono,monospace","font-size":11});
   el("line",{x1:X(p),x2:X(p),y1:m.t,y2:H-m.b,stroke:"rgba(245,242,235,0.25)"},svg);
   txt(svg,W/2,H-4,"Ona's predicted P(caller is done)",{"text-anchor":"middle","font-size":11});
 }
 
-function drawCost(cc,cw){
+function drawCost(k){
   const svg=$("#costChart");svg.innerHTML="";const W=520,H=225,m={l:54,r:10,t:10,b:30};
   const all=D.curves.map(c=>{
     const ph=c.n_hold/(c.n_hold+c.n_eot);
-    return c.pareto.map(([cut,lat])=>({cut,lat,cost:1000*(ph*cut/100*cc+(1-ph)*lat/1000*cw)}));
+    return c.pareto.map(([cut,lat])=>({cut,lat,cost:1000*(ph*cut/100*k+(1-ph)*lat/1000*1.0)}));
   });
   const minAll=Math.min(...all.flat().map(o=>o.cost));
   const ymax=Math.min(Math.max(...all.flat().map(o=>o.cost)),minAll*2.6);
-  const {X,Y}=axes(svg,W,H,m,[0,16],[0,ymax],v=>v+"%",v=>"$"+fmt(v),[0,4,8,12,16],[0,ymax/2,ymax]);
-  let rows=`<tr><th>Model</th><th>Best cutoff</th><th>Latency</th><th>Cost / 1k pauses</th></tr>`;
+  const {X,Y}=axes(svg,W,H,m,[0,16],[0,ymax],v=>v+"%",v=>fmt(v)+"s",[0,4,8,12,16],[0,ymax/2,ymax]);
+  let rows=`<tr><th>Model</th><th>Best cutoff</th><th>Latency</th><th>Friction / 1k pauses</th></tr>`;
   all.forEach((os,i)=>{
     const pts=os.filter(o=>o.cut<=16&&o.cost<=ymax).map(o=>X(o.cut)+","+Y(o.cost));
     el("polyline",{points:pts.join(" "),fill:"none",stroke:HEX[i],"stroke-width":i===0?2.3:1.7},svg);
     const b=os.reduce((a,o)=>o.cost<a.cost?o:a);
     if(b.cut<=16)el("circle",{cx:X(b.cut),cy:Y(Math.min(b.cost,ymax)),r:4,fill:HEX[i]},svg);
-    rows+=`<tr><td><span style="color:${HEX[i]}">●</span> ${D.curves[i].name}</td><td class="mono">${b.cut.toFixed(1)}%</td><td class="mono">${fmt(b.lat)} ms</td><td class="mono ${i===0?"best":""}">$${fmt(b.cost,0)}</td></tr>`;
+    rows+=`<tr><td><span style="color:${HEX[i]}">●</span> ${D.curves[i].name}</td><td class="mono">${b.cut.toFixed(1)}%</td><td class="mono">${fmt(b.lat)} ms</td><td class="mono ${i===0?"best":""}">${fmt(b.cost,0)} s</td></tr>`;
   });
-  // Add LiveKit v1.1 reference row at 5% cutoff
-  const phRef=2158/(2158+1744), lkCost=1000*(phRef*0.05*cc+(1-phRef)*0.788*cw);
-  rows+=`<tr><td style="color:var(--ink3)">○ LiveKit v1.1 (ref @ 5%)</td><td class="mono" style="color:var(--ink3)">5.0%</td><td class="mono" style="color:var(--ink3)">788 ms</td><td class="mono" style="color:var(--ink3)">$${fmt(lkCost,0)}</td></tr>`;
+  const phRef=2158/(2158+1744), lkCost=1000*(phRef*0.05*k+(1-phRef)*0.788*1.0);
+  rows+=`<tr><td style="color:var(--ink3)">○ LiveKit v1.1 (ref @ 5%)</td><td class="mono" style="color:var(--ink3)">5.0%</td><td class="mono" style="color:var(--ink3)">788 ms</td><td class="mono" style="color:var(--ink3)">${fmt(lkCost,0)} s</td></tr>`;
   txt(svg,W/2,H-4,"Cutoff rate operating point (%)",{"text-anchor":"middle","font-size":11});
   $("#opTable").innerHTML=rows;
 }
@@ -873,12 +867,10 @@ function drawPareto(){
 
 function boot(){
   drawHero();drawPareto();drawScope();
-  $("#preset").onchange=()=>{const v=PRESETS[$("#preset").value];$("#cCut").value=v[0].toFixed(2);$("#cSec").value=v[1].toFixed(2);renderDecision()};
-  ["#cCut","#cSec","#pSl"].forEach(s=>$(s).addEventListener("input",renderDecision));
+  $("#preset").onchange=()=>{$("#kSl").value=PRESETS[$("#preset").value].toFixed(1);renderDecision()};
+  ["#kSl","#pSl"].forEach(s=>$(s).addEventListener("input",renderDecision));
   $("#duplexStartBtn").onclick=startDuplex;
   $("#forceAgentBtn").onclick=()=>{if(DUPLEX.ws&&DUPLEX.ws.readyState===1)DUPLEX.ws.send(JSON.stringify({type:"force_agent"}));else if(DUPLEX.running){DUPLEX.localFloor=true;startAgentLoopAudio();logLive("Agent starts speaking","ok")}};
-  $("#loopBlahBtn").onclick=()=>{DUPLEX.loopName="blah";$("#loopBlahBtn").classList.add("on");$("#loopClinicBtn").classList.remove("on");sendWsConfig();if(DUPLEX.agentPlaying)startAgentLoopAudio()};
-  $("#loopClinicBtn").onclick=()=>{DUPLEX.loopName="clinic";$("#loopClinicBtn").classList.add("on");$("#loopBlahBtn").classList.remove("on");sendWsConfig();if(DUPLEX.agentPlaying)startAgentLoopAudio()};
   $("#echoSl").oninput=()=>{$("#echoLbl").textContent=(+$("#echoSl").value).toFixed(3);sendWsConfig()};
   $("#liveThrSl").oninput=()=>{$("#liveThrLbl").textContent=(+$("#liveThrSl").value).toFixed(2);$("#livePThr").style.left=((+$("#liveThrSl").value)*100).toFixed(0)+"%";sendWsConfig()};
 
