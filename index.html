@@ -176,7 +176,7 @@ footer{padding:32px 0 48px;border-top:1px solid var(--line);font-size:12.5px;col
     <div class="hero-grid">
       <div>
         <h1>Voice agents talk over people. Ona decides when to speak.</h1>
-        <p class="lead" style="margin-top:20px">Most phone agents wait for a fixed silence timer, cutting callers off mid-thought or leaving awkward dead air. Ona predicts whether a caller is finished directly from raw speech, and TurnDesk chooses the response threshold that minimizes expected interruption and wait costs for your business.</p>
+        <p class="lead" style="margin-top:20px">Most phone agents wait for a fixed silence timer, cutting callers off mid-thought or leaving awkward dead air. Ona predicts whether a caller is finished directly from speech, and TurnDesk picks the response threshold that balances interruptions against delay for each use case.</p>
         <div class="hero-actions">
           <a class="btn pri" href="#compare">Hear real A/B call</a>
           <a class="btn" href="#live">Test with your mic</a>
@@ -221,7 +221,7 @@ footer{padding:32px 0 48px;border-top:1px solid var(--line);font-size:12.5px;col
           <button class="btn good-btn" id="playOnaBtn">Hear Ona-Large</button>
           <button class="btn sm" id="stopCallBtn" style="display:none">Stop</button>
         </div>
-        <div class="meta">Active threshold τ* = <span id="tauLbl" style="color:var(--gold)">0.77</span> (from Decision Engine below)</div>
+        <div class="meta">Active threshold τ* = <span id="tauLbl" style="color:var(--gold)">0.75</span> (from Decision Policy below)</div>
       </div>
 
       <div class="ab-status" id="abStatus">
@@ -313,7 +313,7 @@ footer{padding:32px 0 48px;border-top:1px solid var(--line);font-size:12.5px;col
     <div class="sec-head">
       <div>
         <h2>Decision policy: connecting prediction to TO 301</h2>
-        <p class="sub" style="margin-top:8px">In TO 301, Modules 5 and 6 show how a predictive model outputs a probability <i>p</i> and trades off false positives against false negatives, while Module 3 shows how to choose a decision rule under uncertainty. Ona is a deeper speech-model version of that exact same framework. Instead of inventing dollar numbers, simply set one operational priority: how many seconds of awkward silence equals one false interruption?</p>
+        <p class="sub" style="margin-top:8px">In TO 301, Modules 5 and 6 show how a predictive model outputs a probability <i>p</i> and trades off false positives against false negatives, while Module 3 shows how to choose a decision rule under uncertainty. Ona is a deeper speech-model version of that exact same framework. Set one operational priority below: how many seconds of silence feels as bad as one interruption?</p>
       </div>
       <div class="meta" style="text-align:right">Modules 5 &amp; 6: Ona probability + real error frontier<br>Module 3: Expected risk, Maximin, Maximax, Regret</div>
     </div>
@@ -362,7 +362,7 @@ footer{padding:32px 0 48px;border-top:1px solid var(--line);font-size:12.5px;col
     <div class="sec-head">
       <div>
         <h2>Benchmarks, data, and honest limits</h2>
-        <p class="sub" style="margin-top:8px">Every benchmark number and call trace on this site comes from real runs. The dollar weights in the decision engine are editable business assumptions.</p>
+        <p class="sub" style="margin-top:8px">Every benchmark number and call trace on this site comes from real runs. The priority weight <i>k</i> in the decision policy is an editable operational setting.</p>
       </div>
       <div class="row" style="justify-content:flex-end">
         <a class="btn sm" href="data/data.js" download>Download real benchmark data</a>
@@ -386,14 +386,14 @@ footer{padding:32px 0 48px;border-top:1px solid var(--line);font-size:12.5px;col
           <li><b>Ona models:</b> my own pure self-supervised continuous-volume models trained on open conversational speech with zero human turn labels.</li>
           <li><b>Official benchmark curves:</b> unmodified <span class="mono">livekit/eot-bench</span> harness across 71,654 English pause probes and 10,475 zero-shot Spanish probes.</li>
           <li><b>A/B real human calls:</b> three real conversations from LiveKit's CC-BY-4.0 validation split (including zero-shot Spanish), scored causally by the full 5-model Ona-Large ensemble (<span class="mono">scripts/infer_ona_large.py</span>).</li>
-          <li><b>Live browser math &amp; audio:</b> the EMV payoff table, break-even threshold, real-curve cost optimizer, and Web Audio modulation all execute live in your browser.</li>
+          <li><b>Live browser math &amp; audio:</b> the Module 3 decision table, break-even threshold, real-curve friction optimizer, and Web Audio modulation all run live in your browser.</li>
         </ul>
       </div>
 
       <div class="panel">
         <h3>What is assumed or limited</h3>
         <ul class="clean" style="margin-top:12px">
-          <li><b>Operational priority weight k:</b> The default weight (k = 3.0, meaning an interruption hurts 3x as much as 1 second of silence) is a transparent policy lever rather than a fabricated dollar figure. In production, a team tunes k from A/B tests comparing hang-up rates across thresholds.</li>
+          <li><b>Operational priority weight k:</b> the default weight (k = 3.0, meaning an interruption counts as 3 seconds of wait) is an editable setting reflecting how cautious or fast a team wants its agent to be. In production, a team calibrates k from A/B tests comparing hang-up rates across thresholds.</li>
           <li><b>Live mic model gap:</b> the interactive microphone test uses the smaller CPU-friendly <b>Ona-36M</b> WebSocket server (<span class="mono">space/app.py</span>) or a lightweight browser fallback when no server is running, rather than hosting the GPU-based <b>Ona-Large</b> ensemble.</li>
           <li><b>No LLM conversation loop:</b> the live mic test uses a looping "blah blah" voice track so the evaluation focuses purely on turn-taking and volume modulation without LLM latency noise.</li>
         </ul>
@@ -425,7 +425,7 @@ const svgNS = "http://www.w3.org/2000/svg";
 function el(tag,attrs={},parent){const e=document.createElementNS(svgNS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
 function txt(parent,x,y,s,attrs={}){const t=el("text",Object.assign({x,y,fill:"#8d96a6","font-size":11,"font-family":"Manrope,sans-serif"},attrs),parent);t.textContent=s;return t}
 
-const S = { tau: 0.77 };
+const S = { tau: 0.75 };
 
 function axes(svg,W,H,m,xr,yr,xl,yl,xt,yt){
   const X=v=>m.l+(v-xr[0])/(xr[1]-xr[0])*(W-m.l-m.r);
@@ -598,7 +598,7 @@ function drawClip(c,t){
   if(t>0)el("line",{x1:X(t),x2:X(t),y1:m.t,y2:H-m.b,stroke:"rgba(245,242,235,0.55)"},svg);
 
   const spoken=c.transcript.filter(s=>s.speaker==="caller").map(s=>s.text).join(" ");
-  $("#trans").innerHTML=`<b style="color:var(--ink);font-weight:500">Caller transcript:</b> "${spoken}"<div class="meta" style="margin-top:6px">Unmodified audio from LiveKit eot-bench-data (CC-BY-4.0) · Row ID: <span style="color:var(--ink-dim)">${c.dataset_id||c.id}</span> · Zero edits to pauses or timing</div>`;
+  $("#trans").innerHTML=`<b style="color:var(--ink);font-weight:500">Caller transcript:</b> "${spoken}"<div class="meta" style="margin-top:6px">Source: LiveKit eot-bench-data (CC-BY-4.0) · Row ID: <span style="color:var(--ink-dim)">${c.dataset_id||c.id}</span></div>`;
   $("#nCut").textContent=ev.naive.cut;
   $("#oCut").textContent=ev.ona.cut;
   $("#oLat").textContent=ev.ona.lat!=null?Math.round(ev.ona.lat*1000)+" ms":"-";
