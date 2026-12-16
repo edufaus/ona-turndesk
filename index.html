@@ -258,7 +258,7 @@ footer{border-top:1px solid var(--line);color:var(--ink3);font-size:13px;padding
       </div>
       <div class="grid g2" style="margin-top:12px">
         <label class="f">Peak streams D<input type="number" id="lpD" value="0" min="1"></label>
-        <label class="f">Latency SLA L<sub>max</sub> (ms)<input type="number" id="lpL" value="600" step="10"></label>
+        <label class="f">Latency SLA L<sub>max</sub> (ms)<input type="number" id="lpL" value="620" step="10"></label>
         <label class="f">GPUs available G<input type="number" id="lpG" value="3" min="0" step="1"></label>
         <label class="f">CPU cores available U<input type="number" id="lpU" value="64" min="0" step="1"></label>
       </div>
@@ -333,7 +333,7 @@ function route(){
   document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===id));
   document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.s===id));
   if(!document.querySelector("section.on")){$("#home").classList.add("on")}
-  window.scrollTo(0,0);
+  window.scrollTo(0,0);setTimeout(()=>window.scrollTo(0,0),30);
 }
 addEventListener("hashchange",route);
 
@@ -545,7 +545,7 @@ function evaluate(c){ // compute decisions for naive timer and TurnDesk over the
     const nf=pa.start_s+0.7;out.naive.push({pa,fire:nf<pa.end_s||pa.type==="eot"?Math.max(nf,pa.start_s+0.7):null});
     let of=null;for(let t=pa.start_s;t<(c.sim&&pa.type==="eot"?pa.end_s+3:pa.end_s);t+=1/c.hz){const v=c.p[Math.round(t*c.hz)];if(v!=null&&v>=S.tau){of=t;break}}
     if(of===null&&pa.type==="eot")of=pa.start_s+3.0; // fallback timeout
-    out.ona.push({pa,fire:of});});
+    if(c.sim)out.ona.push({pa,fire:of});});
   // for hold pauses, firing only counts if before the caller resumes
   const sum=list=>{let cut=0,lat=[];list.forEach(d=>{if(d.pa.type==="hold"){if(d.fire!==null&&d.fire<d.pa.end_s)cut++}else{lat.push(d.fire-d.pa.start_s)}});return{cut,lat:lat.length?lat.reduce((a,b)=>a+b,0)/lat.length:null}};
   return {out,naive:sum(out.naive),ona:sum(out.ona)};
@@ -573,8 +573,8 @@ function drawClip(c,t){
   // scoreboards (final)
   if(t>=c.duration_s-0.05||t===0){
     const f=t===0?null:ev;
-    $("#nCut").textContent=f?f.naive.cut:"–";$("#oCut").textContent=f?f.ona.cut:"–";
-    $("#nLat").textContent=f&&f.naive.lat!=null?Math.round(f.naive.lat*1000)+" ms":"–";$("#oLat").textContent=f&&f.ona.lat!=null?Math.round(f.ona.lat*1000)+" ms":"–";
+    $("#nCut").textContent=f?f.naive.cut:"–";$("#oCut").textContent=f&&c.sim?f.ona.cut:"–";
+    $("#nLat").textContent=f&&f.naive.lat!=null?Math.round(f.naive.lat*1000)+" ms":"–";$("#oLat").textContent=c.sim?(f&&f.ona.lat!=null?Math.round(f.ona.lat*1000)+" ms":"–"):"not scored";
   }
   return ev;
 }
